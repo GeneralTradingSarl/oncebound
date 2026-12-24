@@ -58,7 +58,7 @@ needs to: there the model reads an error, tries again, and asks the visitor to a
 ## Use it
 
 ```sh
-npm install https://github.com/GeneralTradingSarl/oncebound/releases/download/v0.1.0/oncebound-0.1.0.tgz
+npm install https://github.com/GeneralTradingSarl/oncebound/releases/download/v0.1.1/oncebound-0.1.1.tgz
 ```
 
 On the page, `OnceToolSource` takes the place of `McpToolSource`, with the same arguments. In React, it is the `tools` of a

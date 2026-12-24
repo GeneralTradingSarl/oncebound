@@ -1,6 +1,6 @@
 {
   "name": "oncebound",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Makes the actions a visitor approves in an AI Connect chat run once, and finds out what became of them when an answer is lost.",
   "keywords": [
     "mcp",
