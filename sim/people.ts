@@ -44,7 +44,7 @@ const unknown = (result: string) => /outcome is unknown|still unknown/.test(resu
 // A shop that refuses an order for being the same as a recent one has that one.
 const repeated = (result: string) => /The same order was placed/.test(result);
 const LIST = 'list_orders';
-const CHECKERS = ['check_last_actions', LIST];
+export const CHECKERS = ['check_last_actions', LIST];
 // How many orders this result of a checker holds.
 const ordersIn = (message: ChatMessage) => (
   content(message).match(/Order #\d+: |it went through/g)?.length ?? 0);

@@ -88,7 +88,7 @@ if (values.json) {
 
 const wrongs = (name: string) => WRONGS.reduce((sum, wrong) => sum + (totals[name]?.[wrong] ?? 0), 0);
 const failed = [
-  ...(wrongs('Oncebound') > 0 ? ['Oncebound went wrong.'] : []),
+  ...['Oncebound', 'Oncebound, no look'].filter((name) => wrongs(name) > 0).map((name) => `${name}: something went wrong.`),
   ...(shards > 1 ? [] : SABOTAGED.filter(({ name }) => totals[name] && wrongs(name) === 0)
     .map(({ name }) => `The simulator did not notice an Oncebound that ${name}.`)),
 ];

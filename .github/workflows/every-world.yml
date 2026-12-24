@@ -1,7 +1,7 @@
 name: Every world
 
 # Every world with up to two faults, for each defence, and every one with up to three for Oncebound: the numbers of the
-# README. It takes forty machines a few minutes, so it runs when asked to.
+# README. It takes 34 machines a few minutes, so it runs when asked to.
 on:
   workflow_dispatch:
 
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   two:
-    name: Two faults, ${{ matrix.defence }}, part ${{ matrix.part }} of 4
+    name: Two faults, ${{ matrix.defence }}, part ${{ matrix.part }} of 2
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -22,9 +22,11 @@ jobs:
           - one minute window
           - look first
           - all four
+          - all four, no look
           - all four, short token
           - Oncebound
-        part: [1, 2, 3, 4]
+          - Oncebound, no look
+        part: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -32,18 +34,19 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run simulate -- --only "$DEFENCE" --faults 2 --seeds 0 --shard ${{ matrix.part }}/4 --json
+      - run: npm run simulate -- --only "$DEFENCE" --faults 2 --seeds 0 --shard ${{ matrix.part }}/2 --json
         env:
           DEFENCE: ${{ matrix.defence }}
 
   three:
-    name: Three faults, Oncebound, part ${{ matrix.part }} of 16
+    name: Three faults, ${{ matrix.defence }}, part ${{ matrix.part }} of 8
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        defence: [Oncebound, 'Oncebound, no look']
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -51,4 +54,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run simulate -- --only Oncebound --faults 3 --seeds 0 --shard ${{ matrix.part }}/16 --json
+      - run: npm run simulate -- --only "$DEFENCE" --faults 3 --seeds 0 --shard ${{ matrix.part }}/8 --json
+        env:
+          DEFENCE: ${{ matrix.defence }}

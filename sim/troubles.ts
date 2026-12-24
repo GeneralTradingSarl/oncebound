@@ -2,14 +2,14 @@
 //
 //   node sim/troubles.ts [--json]
 
-import { DEFENCES, SABOTAGED } from './defences.ts';
+import { ALL } from './defences.ts';
 import { add, emptyTally, firstFaults, SETTINGS } from './explore.ts';
 import type { Tally } from './explore.ts';
 import { performAll } from './pool.ts';
 import type { Task } from './worker.ts';
 
 const worlds: { task: Task; trouble: string }[] = [];
-for (const defence of [...DEFENCES, ...SABOTAGED]) {
+for (const defence of ALL) {
   for (const setting of SETTINGS) {
     const task = { kind: 'every', defence: defence.name, setting, faults: 0 } as const;
     worlds.push({ task: { ...task, start: [] }, trouble: 'nothing' });
@@ -34,7 +34,7 @@ if (process.argv.includes('--json')) {
   console.log(`{\n${rows.join(',\n')}\n}`);
 } else {
   const width = Math.max(...Object.keys(table).map((trouble) => trouble.length)) + 2;
-  const names = [...DEFENCES, ...SABOTAGED].map(({ name }) => name);
+  const names = ALL.map(({ name }) => name);
   console.log(`${''.padEnd(width)}${names.map((name) => name.padEnd(name.length + 2)).join('')}`);
   for (const [trouble, by] of Object.entries(table)) {
     console.log(trouble.padEnd(width) + names.map((name) => (

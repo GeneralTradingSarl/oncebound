@@ -83,10 +83,16 @@ describe('every world with one fault', () => {
     return tally;
   }
 
-  it('leaves Oncebound with nothing wrong', async () => {
-    const { worlds, examples } = await tallyOf('Oncebound');
-    assert.ok(worlds >= SETTINGS.length * FATES.length);
-    assert.deepEqual(examples, {});
+  for (const name of ['Oncebound', 'Oncebound, no look']) {
+    it(`leaves ${name} with nothing wrong`, async () => {
+      const { worlds, examples } = await tallyOf(name);
+      assert.ok(worlds >= SETTINGS.length * FATES.length);
+      assert.deepEqual(examples, {});
+    });
+  }
+
+  it('gets past all four when the model forgets to look', async () => {
+    assert.ok((await tallyOf('all four, no look')).doubled > 0);
   });
 
   for (const { name, says } of SABOTAGED) {

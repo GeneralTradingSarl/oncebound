@@ -10,6 +10,7 @@ import { OnceToolSource } from '../src/index.ts';
 import { bindOnce, memoryStore } from '../src/server.ts';
 import type { Entry, Store } from '../src/server.ts';
 import { INTERRUPTED } from '../src/words.ts';
+import { CHECKERS } from './people.ts';
 import type { World } from './world.ts';
 
 export interface Order {
@@ -155,6 +156,18 @@ function everythingAdvised(world: World, tokenLifeMs?: number): Site {
   return plainSite(world, { rules: [sameWithinAMinute, rule], policy, lists: true, source: lostIsUnknown });
 }
 
+// The same site, with a model that never looks at what became of an order: it has no tool to look with.
+function noLook(site: Site): Site {
+  return { ...site, tools: (fetch, storage) => {
+    const source = site.tools(fetch, storage);
+    return {
+      listTools: async (options) => (await source.listTools(options)).filter(({ name }) => !CHECKERS.includes(name)),
+      callTool: (name, args, options) => source.callTool(name, args, options),
+      resume: (name, callId, options) => source.resume?.(name, callId, options) ?? null,
+    };
+  } };
+}
+
 // One process of the shop, on the database it shares with the process after it. With `crash`, it dies just before it
 // commits an order, and does nothing more.
 function processOn(world: World, store: Store<Shop>, crash: boolean): Store<Shop> {
@@ -234,7 +247,8 @@ function keepingApart(): Store<Shop> & { state: Shop } {
   };
 }
 
-// The first five are the advice of AI Connect's README, one by one and then together.
+// The first six are the advice of AI Connect's README: piece by piece, then together, then together with a model that does
+// not keep the fourth, which is the model's to keep.
 export const DEFENCES: Defence[] = [
   { name: 'approval card', says: 'the visitor approves each order on a card', build: (world) => plainSite(world) },
   { name: 'one time token', says: 'a second factor gives each approval a token the shop takes once',
@@ -248,13 +262,18 @@ export const DEFENCES: Defence[] = [
     build: (world) => plainSite(world, { lists: true, source: lostIsUnknown }) },
   { name: 'all four', says: 'the card, the token, the window and the list together',
     build: (world) => everythingAdvised(world) },
+  { name: 'all four, no look', says: 'the same, and the model forgets to look before it orders again',
+    build: (world) => noLook(everythingAdvised(world)) },
   { name: 'Oncebound', says: 'the page settles a lost call before it does anything else', build: (world) => onceSite(world) },
 ];
 
-// The four again, with a token that dies before the window does: a request held longer than that finds its token dead.
-export const SHARPENED: Defence[] = [
-  { name: 'all four, short token', says: 'the same, and the token lives one minute, as long as the window',
+// Two of them with one thing changed. A request held for longer than its token lives finds it dead, and a model that never
+// checks its last actions is told of them all the same.
+export const VARIANTS: Defence[] = [
+  { name: 'all four, short token', says: 'the four, and the token lives one minute, as long as the window',
     build: (world) => everythingAdvised(world, 60_000) },
+  { name: 'Oncebound, no look', says: 'Oncebound, and the model never checks its last actions',
+    build: (world) => noLook(onceSite(world)) },
 ];
 
 export const SABOTAGED: Defence[] = [
@@ -266,4 +285,4 @@ export const SABOTAGED: Defence[] = [
     build: (world) => onceSite(world, { remembers: false }) },
 ];
 
-export const ALL: Defence[] = [...DEFENCES, ...SHARPENED, ...SABOTAGED];
+export const ALL: Defence[] = [...DEFENCES, ...VARIANTS, ...SABOTAGED];
