@@ -51,9 +51,12 @@ jobs:
       - name: The proof
         working-directory: oncebound
         run: npm run proof -- ${{ matrix.browser }}
+      # But for those of the figures, which are drawn on the published packages.
       - name: The tests
         working-directory: oncebound
-        run: npm run typecheck && npm test
+        run: |
+          npm run typecheck
+          node --no-warnings --test test/page.test.ts test/server.test.ts test/sim.test.ts
       - name: The simulator
         if: matrix.browser == 'chromium'
         working-directory: oncebound
