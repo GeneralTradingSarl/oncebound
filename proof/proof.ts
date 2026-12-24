@@ -30,6 +30,9 @@ if (!launch) {
   throw new Error(`No browser named ${name}`);
 }
 
+// The line of an action the visitor approved. Since AI Connect's #1358 it has other words when the result never came.
+const APPROVED = /^(Approved|Outcome unknown)$/;
+
 // Asks for one pair of socks, approves each card the chat shows, and reads what the chat says in the end, and how many
 // approvals it counts.
 async function order(page: Page): Promise<{ approvals: number; said: string }> {
@@ -42,7 +45,7 @@ async function order(page: Page): Promise<{ approvals: number; said: string }> {
     if (await answer.count() > 0) {
       // The browser may still be sending a request again on its own.
       await page.waitForTimeout(300);
-      return { approvals: await page.getByText('Approved', { exact: true }).count(), said: (await answer.last().innerText()).trim() };
+      return { approvals: await page.getByText(APPROVED).count(), said: (await answer.last().innerText()).trim() };
     }
     // The card may leave before the click, and another one may take its place at once.
     await approve.click({ timeout: 1_000 }).catch(() => {});
