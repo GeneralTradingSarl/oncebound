@@ -7,6 +7,7 @@ import { CHECK_TOOL, KEY_META, OnceToolSource, SETTLE_TOOL } from '../src/index.
 import type { OnceToolSourceOptions } from '../src/index.ts';
 import { bindOnce, memoryStore } from '../src/server.ts';
 import type { ToolServer } from '../src/server.ts';
+import { CALL_KEY_META } from '../src/wire.ts';
 import { said, SDKS, serve, tab, way } from './shop.ts';
 import type { Fate } from './shop.ts';
 
@@ -94,6 +95,24 @@ for (const sdk of SDKS) {
       assert.notEqual(second[KEY_META], first[KEY_META]);
       assert.ok(!(APPROVAL_TOKEN_META in second));
       assert.ok(!JSON.stringify(metas).includes('oncebound:'));
+    });
+
+    it('leaves AI Connect\'s own page with one order for the copies of a call, once it gives its calls a key', async () => {
+      const metas: any[] = [];
+      const handler = serve(sdk, register);
+      const { fetch } = way(async (request) => {
+        const { method, params } = JSON.parse(await request.clone().text());
+        if (method === 'tools/call') {
+          metas.push(params._meta);
+        }
+        return handler(request);
+      }, ['twice']);
+      const answer = await new McpToolSource(URL, 'shop', { fetch, announce: false }).callTool('place_order', socks);
+      assert.equal(metas.length, 2);
+      // It does since #1361. The release before that, 0.1.27, sends none, and each copy is an order.
+      const keyed = metas.every((meta) => meta?.[CALL_KEY_META]);
+      assert.equal(answer, keyed ? RECEIPT : 'Order #2 placed: 1 x socks.');
+      assert.equal(store.state.orders.length, keyed ? 1 : 2);
     });
 
     it('says the outcome is unknown while the site can\'t be reached, and finds out later', async () => {
