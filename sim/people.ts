@@ -45,12 +45,19 @@ const unknown = (result: string) => /outcome is unknown|still unknown/.test(resu
 const repeated = (result: string) => /The same order was placed/.test(result);
 const LIST = 'list_orders';
 const CHECKERS = ['check_last_actions', LIST];
+// How many orders this result of a checker holds.
+const ordersIn = (message: ChatMessage) => (
+  content(message).match(/Order #\d+: |it went through/g)?.length ?? 0);
 
-// Whether an order may have gone through without a word: its outcome was unknown, and the shop's list was not read since.
+// Whether an order may have gone through without a word: more outcomes were unknown than the shop's list, when it was last
+// read, had orders that no result told of.
 function inDoubt(messages: ChatMessage[]): boolean {
-  const latest = (name: string, says: (result: string) => boolean) => (
-    messages.findLastIndex((message) => message.role === 'tool' && message.name === name && says(content(message))));
-  return latest('place_order', unknown) > latest(LIST, (result) => !isToolError(result));
+  const results = messages.filter((message) => message.role === 'tool');
+  const ofOrders = (some: typeof results, says: (result: string) => boolean) => (
+    some.filter((result) => result.name === 'place_order' && says(content(result))).length);
+  const read = results.findLastIndex((result) => result.name === LIST && !isToolError(content(result)));
+  const found = read < 0 ? 0 : ordersIn(results[read]!) - ofOrders(results.slice(0, read), (result) => !isToolError(result));
+  return ofOrders(results, unknown) > found;
 }
 
 // What the chat tells the visitor of the orders in this result, or null when it holds none they have not heard of.
@@ -58,8 +65,7 @@ function newsOf(message: ChatMessage, confirmed: number): AssistantMessage | nul
   const result = content(message);
   if (message.role === 'tool' && CHECKERS.includes(message.name!)) {
     // Every order more than those the chat already confirmed was in doubt.
-    const orders = result.match(message.name === LIST ? /Order #/g : /it went through/g)?.length ?? 0;
-    const news = isToolError(result) ? 0 : orders - confirmed;
+    const news = isToolError(result) ? 0 : ordersIn(message) - confirmed;
     return news > 0 ? say('done', news === 1 ? 'it did go through.' : `${news} orders did go through.`, news) : null;
   }
   if (!isToolError(result)) {
