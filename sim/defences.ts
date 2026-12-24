@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { OnceToolSource } from '../src/index.ts';
 import { bindOnce, memoryStore } from '../src/server.ts';
 import type { Entry, Store } from '../src/server.ts';
+import { CALL_KEY_META } from '../src/wire.ts';
 import { INTERRUPTED } from '../src/words.ts';
 import { CHECKERS } from './people.ts';
 import type { World } from './world.ts';
@@ -74,17 +75,28 @@ const plainSource = (fetch: McpFetch) => new McpToolSource(ADDRESS, NAME, { fetc
 
 function plainSite(world: World, { rules = [], policy, lists = false, source = plainSource }: Advice = {}): Site {
   const shop: Shop = { orders: [] };
+  const order = async (args: { sku: string; qty: number; note?: string }, context: any) => {
+    for (const rule of rules) {
+      const refusal = await Promise.resolve(rule(shop, args, context)).catch((error: Error) => error.message);
+      if (refusal) {
+        world.note('shop', `refuses the order: ${refusal}`);
+        return said(refusal, true);
+      }
+    }
+    return said(place(world, shop, args.sku, args.qty, sentAtOf(context)));
+  };
+  // What each call was answered, by its key, for the copies of it. As the README asks, the shop reads the key before the
+  // token, which the first copy spent, and a copy that comes meanwhile waits for the same answer.
+  const answers = new Map<string, ReturnType<typeof order>>();
   const handler = createMcpHandler(() => {
     const server = new McpServer({ name: NAME, version: '1.0.0' });
-    server.registerTool('place_order', ORDER_TOOL, async (args, context) => {
-      for (const rule of rules) {
-        const refusal = await Promise.resolve(rule(shop, args, context)).catch((error: Error) => error.message);
-        if (refusal) {
-          world.note('shop', `refuses the order: ${refusal}`);
-          return said(refusal, true);
-        }
+    server.registerTool('place_order', ORDER_TOOL, (args, context) => {
+      const key = context.mcpReq._meta?.[CALL_KEY_META];
+      const answer = answers.get(String(key)) ?? order(args, context);
+      if (key) {
+        answers.set(String(key), answer);
       }
-      return said(place(world, shop, args.sku, args.qty, sentAtOf(context)));
+      return answer;
     });
     if (lists) {
       server.registerTool('list_orders', { description: 'Lists the visitor\'s orders.', annotations: { readOnlyHint: true } },
@@ -151,9 +163,21 @@ function lostIsUnknown(fetch: McpFetch): ToolSource {
   };
 }
 
+// AI Connect with its pull request #1361, merged the same day and in no release yet either: each call carries a key, and so
+// does every copy of it that the browser sends.
+const keyed = (fetch: McpFetch): McpFetch => (url, init) => {
+  const message = typeof init?.body === 'string' ? JSON.parse(init.body) : null;
+  if (message?.method !== 'tools/call') {
+    return fetch(url, init);
+  }
+  message.params._meta = { [CALL_KEY_META]: crypto.randomUUID(), ...message.params._meta };
+  return fetch(url, { ...init, body: JSON.stringify(message) });
+};
+
 function everythingAdvised(world: World, tokenLifeMs?: number): Site {
   const { rule, policy } = oneTimeToken(tokenLifeMs);
-  return plainSite(world, { rules: [sameWithinAMinute, rule], policy, lists: true, source: lostIsUnknown });
+  return plainSite(world, { rules: [sameWithinAMinute, rule], policy, lists: true,
+    source: (fetch) => lostIsUnknown(keyed(fetch)) });
 }
 
 // The same site, with a model that never looks at what became of an order: it has no tool to look with.
@@ -247,8 +271,8 @@ function keepingApart(): Store<Shop> & { state: Shop } {
   };
 }
 
-// The first six are the advice of AI Connect's README: piece by piece, then together, then together with a model that does
-// not keep the fourth, which is the model's to keep.
+// The first seven are the advice of AI Connect's README: piece by piece, then together, then together with a model that does
+// not keep the fifth, which is the model's to keep.
 export const DEFENCES: Defence[] = [
   { name: 'approval card', says: 'the visitor approves each order on a card', build: (world) => plainSite(world) },
   { name: 'one time token', says: 'a second factor gives each approval a token the shop takes once',
@@ -258,11 +282,13 @@ export const DEFENCES: Defence[] = [
     } },
   { name: 'one minute window', says: 'the shop refuses the same order within a minute',
     build: (world) => plainSite(world, { rules: [sameWithinAMinute] }) },
+  { name: 'one key per call', says: 'each call has a key (#1361), and the shop gives every copy of it the first one\'s answer',
+    build: (world) => plainSite(world, { source: (fetch) => plainSource(keyed(fetch)) }) },
   { name: 'look first', says: 'a lost answer reads as unknown (#952), and the model lists the orders before it orders again',
     build: (world) => plainSite(world, { lists: true, source: lostIsUnknown }) },
-  { name: 'all four', says: 'the card, the token, the window and the list together',
+  { name: 'all five', says: 'the card, the token, the window, the key and the list together',
     build: (world) => everythingAdvised(world) },
-  { name: 'all four, no look', says: 'the same, and the model forgets to look before it orders again',
+  { name: 'all five, no look', says: 'the same, and the model forgets to look before it orders again',
     build: (world) => noLook(everythingAdvised(world)) },
   { name: 'Oncebound', says: 'the page settles a lost call before it does anything else', build: (world) => onceSite(world) },
 ];
@@ -270,7 +296,7 @@ export const DEFENCES: Defence[] = [
 // Two of them with one thing changed. A request held for longer than its token lives finds it dead, and a model that never
 // checks its last actions is told of them all the same.
 export const VARIANTS: Defence[] = [
-  { name: 'all four, short token', says: 'the four, and the token lives one minute, as long as the window',
+  { name: 'all five, short token', says: 'the five, and the token lives one minute, as long as the window',
     build: (world) => everythingAdvised(world, 60_000) },
   { name: 'Oncebound, no look', says: 'Oncebound, and the model never checks its last actions',
     build: (world) => noLook(onceSite(world)) },

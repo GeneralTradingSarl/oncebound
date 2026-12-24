@@ -1,7 +1,7 @@
 name: Every world
 
 # Every world with up to two faults, for each defence, and every one with up to three for Oncebound: the numbers of the
-# README. It takes 34 machines a few minutes, so it runs when asked to.
+# README. It takes 36 machines a few minutes, so it runs when asked to.
 on:
   workflow_dispatch:
 
@@ -20,10 +20,11 @@ jobs:
           - approval card
           - one time token
           - one minute window
+          - one key per call
           - look first
-          - all four
-          - all four, no look
-          - all four, short token
+          - all five
+          - all five, no look
+          - all five, short token
           - Oncebound
           - Oncebound, no look
         part: [1, 2]

@@ -18,7 +18,8 @@ interface Row {
 
 const NAMES: Record<string, string> = {
   'approval card': 'Approval card', 'one time token': 'One time token', 'one minute window': 'One minute window',
-  'look first': 'Look first', 'all four': 'All four', 'all four, no look': 'All four, no look', Oncebound: 'Oncebound',
+  'one key per call': 'One key per call', 'look first': 'Look first', 'all five': 'All five',
+  'all five, no look': 'All five, no look', Oncebound: 'Oncebound',
 };
 
 const WORDS: Record<Wrong, string> = {
@@ -37,7 +38,7 @@ const wordsOf = ({ orders, wanted, wrong }: Told) => (
 export function showWorlds(board: HTMLElement, story: HTMLElement, again: HTMLButtonElement): () => void {
   const rows = new Map<string, Row>();
   let threads: Worker[] = [];
-  // World 6160 is one of the few, about one in 300, where all four pieces of advice fail with a careful model. The page
+  // World 6160 is one of the few, about one in 300, where all five pieces of advice fail with a careful model. The page
   // says that it starts where one of them is.
   let first = 6130;
   // Whether the visitor chose the story that shows.

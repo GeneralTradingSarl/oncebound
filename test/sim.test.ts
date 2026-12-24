@@ -38,7 +38,7 @@ describe('the clock', () => {
 
 describe('a world', () => {
   it('is the same each time, from its seed and from its choices', async () => {
-    for (const name of ['approval card', 'all four', 'Oncebound']) {
+    for (const name of ['approval card', 'all five', 'Oncebound']) {
       for (let seed = 0; seed < 12; seed += 1) {
         const { setting, outcome } = await chance(defence(name), seed);
         const again = await chance(defence(name), seed);
@@ -65,11 +65,21 @@ describe('a world', () => {
     assert.deepEqual(needed, [0, 0, 1]);
   });
 
-  it('has a request that is held get past all four, unless its token dies before the window does', async () => {
+  it('has a request that is held get past all five, unless its token dies before the window does', async () => {
     const heldWhileThePageReloads = [0, 0, 8, 1];
-    for (const [name, placed] of [['all four', 2], ['all four, short token', 1], ['Oncebound', 1]] as const) {
+    for (const [name, placed] of [['all five', 2], ['all five, short token', 1], ['Oncebound', 1]] as const) {
       const { orders } = await run(defence(name), { habits: 0, wanted: 1 }, new Choices(heldWhileThePageReloads));
       assert.equal(orders, placed, name);
+    }
+  });
+
+  it('has a copy the browser sends answered from the key of its call, and no key stop the model\'s next try', async () => {
+    const [sentAgain, answerLost] = [[0, 0, 9], [0, 0, 1]];
+    for (const [name, copied, retried] of [['approval card', 2, 2], ['one key per call', 1, 2], ['Oncebound', 1, 1]] as const) {
+      for (const [list, placed] of [[sentAgain, copied], [answerLost, retried]] as const) {
+        const { orders } = await run(defence(name), { habits: 0, wanted: 1 }, new Choices([...list]));
+        assert.equal(orders, placed, `${name}: ${list}`);
+      }
     }
   });
 });
@@ -91,8 +101,8 @@ describe('every world with one fault', () => {
     });
   }
 
-  it('gets past all four when the model forgets to look', async () => {
-    assert.ok((await tallyOf('all four, no look')).doubled > 0);
+  it('gets past all five when the model forgets to look', async () => {
+    assert.ok((await tallyOf('all five, no look')).doubled > 0);
   });
 
   for (const { name, says } of SABOTAGED) {

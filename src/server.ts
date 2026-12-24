@@ -8,7 +8,7 @@
 
 import { z } from 'zod';
 import type { Entry, Store, ToolResult } from './store.ts';
-import { KEY_META, SETTLE_TOOL } from './wire.ts';
+import { CALL_KEY_META, KEY_META, SETTLE_TOOL } from './wire.ts';
 import type { Outcome } from './wire.ts';
 
 export { memoryStore } from './store.ts';
@@ -30,7 +30,7 @@ export interface ToolConfig<Schema extends z.ZodType> {
 export interface OnceContext<Tx> {
   // The transaction the action's writes go through, so they are kept with its entry or not at all.
   tx: Tx;
-  // The key of the call: the page's, or one of its own for a client that sends none.
+  // The key of the call: the page's, or AI Connect's, or one of its own for a client that sends none.
   key: string;
   // What the MCP SDK gives a handler with each call.
   request: any;
@@ -181,9 +181,9 @@ export function bindOnce<Tx>(server: ToolServer, store: Store<Tx>, { owner }: On
         outsideActions.set(name, elsewhere);
       }
       async function handle(args: any, request: any): Promise<ToolResult> {
-        const sent: unknown = (request?._meta ?? request?.mcpReq?._meta)?.[KEY_META];
+        const meta = request?._meta ?? request?.mcpReq?._meta;
         // Another MCP client of the same server sends no key. Its call runs under one nobody else knows.
-        const key = isKey(sent) ? sent : crypto.randomUUID();
+        const key = [meta?.[KEY_META], meta?.[CALL_KEY_META]].find(isKey) ?? crypto.randomUUID();
         const call = JSON.stringify([owner?.(request) ?? '', name, args]);
         const entry = elsewhere
           ? await runOutside(store, key, call, elsewhere, request)

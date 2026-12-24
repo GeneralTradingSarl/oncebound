@@ -6,22 +6,23 @@ import { bindOnce, memoryStore, outside } from '../src/server.ts';
 import type { OnceOptions, Store } from '../src/server.ts';
 import { POSTGRES_TABLE, postgresStore } from '../src/postgres.ts';
 import { sqliteStore } from '../src/sqlite.ts';
-import { KEY_META, SETTLE_TOOL } from '../src/wire.ts';
+import { CALL_KEY_META, KEY_META, SETTLE_TOOL } from '../src/wire.ts';
 import { said, SDKS, serve } from './shop.ts';
 import type { Sdk } from './shop.ts';
 
 const KEY = 'a'.repeat(32);
 const ORDER = { inputSchema: z.object({ sku: z.string(), qty: z.number() }) };
 
-// Calls a tool as a page does, and reads the text of its result.
+// Calls a tool as a page does, and reads the text of its result. A key goes under our name for it, and an object is the whole
+// `_meta` of the call.
 function caller(handler: (request: Request) => Promise<Response>) {
-  return async (name: string, args: object, key?: string, headers: Record<string, string> = {}) => {
+  return async (name: string, args: object, key?: string | Record<string, string>, headers: Record<string, string> = {}) => {
     const response = await handler(new Request('https://shop.example/mcp', {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream',
         'mcp-protocol-version': '2025-11-25', ...headers },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
-        params: { name, arguments: args, ...(key && { _meta: { [KEY_META]: key } }) } }),
+        params: { name, arguments: args, ...(key && { _meta: typeof key === 'string' ? { [KEY_META]: key } : key }) } }),
     }));
     const body = await response.text();
     const message = JSON.parse(body.match(/^data: (.*)$/m)?.[1] ?? body);
@@ -97,6 +98,20 @@ for (const sdk of SDKS) {
         const answers = await Promise.all(Array.from({ length: 12 }, () => call('place_order', socks, KEY)));
         assert.deepEqual(new Set(answers.map(({ text }) => text)), new Set(['Placed: 1 x socks']));
         assert.deepEqual(await books.orders(), ['socks']);
+        assert.equal((await call(SETTLE_TOOL, { key: KEY, tool: 'place_order' })).text, 'done');
+      });
+
+      it('takes the key AI Connect gives a call, when the page has none of ours', async () => {
+        const books = await open();
+        const call = shopOf(sdk, books);
+        const [first, second] = ['q83vEjRWeJCrze8SNFZ4kA', 'EjRWeJCrze8SNFZ4kKvN7w'];
+        const copies = await Promise.all(Array.from({ length: 3 }, () => call('place_order', socks, { [CALL_KEY_META]: first })));
+        assert.deepEqual(new Set(copies.map(({ text }) => text)), new Set(['Placed: 1 x socks']));
+        assert.equal((await books.orders()).length, 1);
+        await call('place_order', socks, { [CALL_KEY_META]: second });
+        assert.equal((await books.orders()).length, 2);
+        // A page with our half sends both on AI Connect's main, and asks about ours.
+        await call('place_order', socks, { [CALL_KEY_META]: 'AAAAAAAAAAAAAAAAAAAAAA', [KEY_META]: KEY });
         assert.equal((await call(SETTLE_TOOL, { key: KEY, tool: 'place_order' })).text, 'done');
       });
 
