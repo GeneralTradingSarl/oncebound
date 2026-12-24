@@ -7,12 +7,14 @@ export interface Call {
   key: string;
   tool: string;
   args: Record<string, unknown>;
+  // The call of the conversation it was sent for, and then the one whose result said what became of it.
   callId?: string;
   conversationId?: string;
   at: number;
   // What became of it, once the site has said so.
   outcome?: Exclude<Outcome, 'running'>;
-  // Whether the conversation was given that outcome. A call it was not given is still in doubt for the model.
+  // Whether the conversation was given that outcome. A call it was not given is still in doubt for the model, and so is one
+  // the model asks about again, until it hears the answer.
   told?: boolean;
 }
 

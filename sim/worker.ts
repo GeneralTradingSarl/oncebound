@@ -8,7 +8,7 @@ import type { Setting, Tally } from './explore.ts';
 
 export type Task = { defence: string } & (
   | { kind: 'every'; setting: Setting; faults: number; start: number[] }
-  | { kind: 'chance'; from: number; to: number });
+  | { kind: 'chance'; from: number; to: number; rate?: number });
 
 export async function perform(task: Task): Promise<Tally> {
   const defence = [...DEFENCES, ...SABOTAGED].find(({ name }) => name === task.defence)!;
@@ -18,7 +18,7 @@ export async function perform(task: Task): Promise<Tally> {
     return tally;
   }
   for (let seed = task.from; seed < task.to; seed += 1) {
-    const { setting, outcome } = await chance(defence, seed);
+    const { setting, outcome } = await chance(defence, seed, task.rate);
     count(tally, setting, outcome);
   }
   return tally;

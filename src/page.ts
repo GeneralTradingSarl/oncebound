@@ -132,11 +132,11 @@ export class OnceToolSource implements ToolSource {
   }
 
   async callTool(name: string, args: Record<string, unknown>, options: ToolCallOptions = {}): Promise<Content> {
-    if (!this.guarded) {
-      await this.listTools({ signal: options.signal });
-    }
     if (name === CHECK_TOOL.name) {
       return this.check(options);
+    }
+    if (!this.guarded) {
+      await this.listTools({ signal: options.signal });
     }
     if (!this.guarded!.has(name)) {
       return this.source.callTool(name, args, options);
@@ -147,18 +147,15 @@ export class OnceToolSource implements ToolSource {
     return turn;
   }
 
-  // The conversation asks for the result of a call it holds none for. For a guarded call, that says the outcome never
-  // reached it, even when this source handed it over just before the page went. The model reads that the outcome is
+  // The conversation asks for the result of a call it holds none for. When that result was to say what became of an action,
+  // it never got there, even if this source handed it over just before the page went. The model reads that the outcome is
   // unknown, and checks. Waiting for it here would show the visitor a card to approve an action that may already have
   // happened, and AI Connect tells the model that a declined one did not run.
   resume(name: string, callId: string, options?: ToolResumeOptions): Promise<Content> | null {
-    const lost = this.calls.all().find((call) => call.tool === name && call.callId === callId
-      && call.conversationId === options?.conversationId);
-    if (lost) {
-      this.calls.change(lost.key, { told: false });
-      return null;
-    }
-    return this.source.resume(name, callId, options);
+    const untold = this.calls.all().filter((call) => (
+      call.callId === callId && call.conversationId === options?.conversationId));
+    untold.forEach(({ key }) => this.calls.change(key, { told: false }));
+    return untold.length > 0 ? null : this.source.resume(name, callId, options);
   }
 
   private async callOnce(name: string, args: Record<string, unknown>, options: ToolCallOptions): Promise<Content> {
@@ -172,17 +169,17 @@ export class OnceToolSource implements ToolSource {
       const call = this.calls.open(name, args, callId, conversationId);
       const sent = await this.send(call, options);
       if ('answer' in sent) {
-        return this.told(call, 'done', sent.answer);
+        this.told(call, 'done', options);
+        return sent.answer;
       }
       const outcome = await this.outcomeOf(call, signal);
       if (outcome === null) {
         return stillUnknown(name);
       }
-      if (outcome === 'done') {
-        return this.told(call, outcome, await this.answerOf(call, options));
-      }
-      if (sent.heard || outcome === 'refused') {
-        return this.told(call, outcome, sent.heard ? sent.failure : await this.answerOf(call, options));
+      if (outcome === 'done' || outcome === 'refused' || sent.heard) {
+        const answer = sent.heard && outcome !== 'done' ? sent.failure : await this.answerOf(call, options);
+        this.told(call, outcome, options);
+        return answer;
       }
       // Closed: the call never arrived, and never will.
       this.calls.forget(call.key);
@@ -204,16 +201,18 @@ export class OnceToolSource implements ToolSource {
       }
       if (outcome === 'done') {
         const answer = await this.answerOf(call, options);
-        return this.told(call, outcome, earlierDone(name, textOf(answer)));
+        this.told(call, outcome, options);
+        return earlierDone(name, textOf(answer));
       }
       this.calls.forget(call.key);
     }
     return null;
   }
 
-  private told(call: Call, outcome: Call['outcome'], content: Content): Content {
-    this.calls.change(call.key, { outcome, told: true });
-    return content;
+  // The conversation is given what became of a call, as the result of its call `callId`. Nothing comes between this and that
+  // result, so no page can go with one and not the other.
+  private told(call: Call, outcome: Call['outcome'], { callId, conversationId }: ToolCallOptions): void {
+    this.calls.change(call.key, { outcome, told: true, callId, conversationId });
   }
 
   private async send(call: Call, options: ToolCallOptions): Promise<Sent> {
@@ -296,6 +295,10 @@ export class OnceToolSource implements ToolSource {
 
   // What the model's check reads: each of the latest calls, and what became of it.
   private async check(options: ToolCallOptions): Promise<Content> {
+    // A model that asks was not told, or its visitor was not. So the last call of each tool is in doubt until this check
+    // answers. One that is cut short, by a reload or by Stop, then lets no other call leave in silence.
+    const last = new Map(this.calls.all().map(({ tool, key }) => [tool, key]));
+    last.forEach((key) => this.calls.change(key, { told: false }));
     // Another chat of this page may have a call on its way, whose key the question would close.
     await Promise.all(this.turns.values());
     options.signal?.throwIfAborted();
@@ -304,27 +307,26 @@ export class OnceToolSource implements ToolSource {
       return 'No action was done on this site from this tab.';
     }
     const lines: string[] = [];
+    const settled: [Call, Call['outcome']][] = [];
     for (const call of calls) {
+      const outcome = await this.outcomeOf(call, options.signal);
+      if (outcome && !call.told) {
+        settled.push([call, outcome]);
+      }
       lines.push(`- ${call.tool} ${JSON.stringify(call.args)}, asked at ${new Date(call.at).toISOString()}: `
-        + await this.report(call, options));
+        + await this.report(call, outcome, options));
     }
+    settled.forEach(([call, outcome]) => this.told(call, outcome, options));
     return `The latest actions of this tab, oldest first:\n${lines.join('\n')}`;
   }
 
-  private async report(call: Call, options: ToolCallOptions): Promise<string> {
-    const outcome = await this.outcomeOf(call, options.signal);
-    switch (outcome) {
-      case 'done': {
-        const answer = textOf(await this.answerOf(call, options));
-        this.calls.change(call.key, { told: true });
-        return `it went through, once. The site answered: ${answer}`;
-      }
-      case 'refused':
-      case 'closed':
-        this.calls.change(call.key, { told: true });
-        return `it did not happen, and can't happen later.${call.told ? '' : ' Do it again if the visitor still wants it.'}`;
-      default:
-        return 'still unknown, the site can\'t be reached right now.';
+  private async report(call: Call, outcome: Call['outcome'] | null, options: ToolCallOptions): Promise<string> {
+    if (!outcome) {
+      return 'still unknown, the site can\'t be reached right now.';
     }
+    if (outcome === 'done') {
+      return `it went through, once. The site answered: ${textOf(await this.answerOf(call, options))}`;
+    }
+    return `it did not happen, and can't happen later.${call.told ? '' : ' Do it again if the visitor still wants it.'}`;
   }
 }

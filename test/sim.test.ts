@@ -66,6 +66,21 @@ describe('a world', () => {
   });
 });
 
+describe('the worlds that once went wrong', () => {
+  // In both, the checks on an order that went through are cut short, and the visitor gives up and asks for another one.
+  const worlds: [string, number, number[]][] = [
+    ['every check is cut by a reload', 1, [0, 11, 0, 0, 0, 4, 0, 11, 0, 0, 0, 0, 2, 8, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1]],
+    ['the check is cut by a reload, and the next page can\'t reach the shop', 3, [0, 12, 2, 0, 0, 12, 1]],
+  ];
+  for (const [says, habits, list] of worlds) {
+    it(`leave one order for each one wanted when ${says}`, async () => {
+      const { verdict, orders } = await run(defence('Oncebound'), { habits, wanted: 2 }, new Choices(list));
+      assert.equal(orders, 2);
+      assert.deepEqual(verdict, { doubled: false, misled: false, phantom: false, denied: false, unsure: false });
+    });
+  }
+});
+
 describe('every world with one fault', () => {
   async function tallyOf(name: string) {
     const tally = emptyTally();

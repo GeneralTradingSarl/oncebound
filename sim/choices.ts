@@ -3,8 +3,8 @@
 
 export interface Choice {
   what: string;
-  // How many ways it could go.
-  of: number;
+  // Every way it could go.
+  ways: readonly string[];
   value: number;
 }
 
@@ -21,10 +21,10 @@ export class Choices {
     this.rate = rate;
   }
 
-  draw(what: string, of: number): number {
+  draw(what: string, ways: readonly string[]): number {
     const at = this.taken.length;
-    const value = at < this.script.length ? Math.min(this.script[at]!, of - 1) : this.byChance(of);
-    this.taken.push({ what, of, value });
+    const value = at < this.script.length ? Math.min(this.script[at]!, ways.length - 1) : this.byChance(ways.length);
+    this.taken.push({ what, ways, value });
     return value;
   }
 

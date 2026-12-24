@@ -37,6 +37,7 @@ export const FATES: Fate[] = [
   { says: 'arrives, then the site is out of reach for 50 seconds', arrives: WAY, page: 'error', outage: 50_000 },
 ];
 
+const SAYS = FATES.map(({ says }) => says);
 export const PAGE_EVENTS = ['waits', 'reloads the page', 'presses Stop'] as const;
 
 const BAD_GATEWAY = { status: 502, headers: { 'content-type': 'text/html' } };
@@ -70,8 +71,8 @@ export function fetchOf(world: World, page: { gone: boolean; reload: () => void;
       // Only calls meet trouble, until the network heals. A list of tools that fails sends nothing, and the visitor
       // asks again.
       const trouble = call !== null && !world.healed;
-      const fate = FATES[trouble ? choices.draw(call, FATES.length) : 0]!;
-      const event = trouble ? PAGE_EVENTS[choices.draw('meanwhile, the visitor', PAGE_EVENTS.length)] : 'waits';
+      const fate = FATES[trouble ? choices.draw(call, SAYS) : 0]!;
+      const event = trouble ? PAGE_EVENTS[choices.draw('meanwhile, the visitor', PAGE_EVENTS)] : 'waits';
       if (call) {
         world.note('network', `${call} ${fate.says}`);
       }

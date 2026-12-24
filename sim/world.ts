@@ -82,7 +82,7 @@ class Page {
         policy: world.site.policy ?? { mode: 'ask', rules: [{ tool: 'place_order', effect: 'ask' }] },
         ask: async ({ call, step }) => {
           await this.whileHere(world.clock.sleep(1_200));
-          if (!world.healed && world.choices.draw('at the card, the visitor', AT_THE_CARD.length) === 1) {
+          if (!world.healed && world.choices.draw('at the card, the visitor', AT_THE_CARD) === 1) {
             world.note('visitor', 'reloads the page at the card');
             this.reload();
             return this.whileHere(Promise.resolve('decline'));

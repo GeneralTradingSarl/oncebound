@@ -3,15 +3,15 @@
 //   node sim/measure.ts                                  every defence, in every world with one fault and in 500 others
 //   node sim/measure.ts --only Oncebound --faults 2      every world with up to two faults
 //   node sim/measure.ts --only Oncebound --faults 3 --shard 1/8 --seeds 0
+//   node sim/measure.ts --seeds 2000 --rate 0.1          2,000 worlds where one time in ten, what can go wrong does
 //
 // Ends with an error when Oncebound goes wrong, or when a sabotaged one doesn't: a simulator that can't see a broken
 // defence proves nothing about a sound one.
 
 import { parseArgs } from 'node:util';
-import { Choices } from './choices.ts';
 import { DEFENCES, SABOTAGED } from './defences.ts';
 import type { Defence } from './defences.ts';
-import { add, emptyTally, run, SETTINGS, shrink, WRONGS } from './explore.ts';
+import { add, emptyTally, firstFaults, SETTINGS, shrink, WRONGS } from './explore.ts';
 import type { Tally } from './explore.ts';
 import { performAll } from './pool.ts';
 import type { Task } from './worker.ts';
@@ -20,26 +20,22 @@ const { values } = parseArgs({ options: {
   only: { type: 'string', multiple: true },
   faults: { type: 'string', default: '1' },
   seeds: { type: 'string', default: '500' },
+  rate: { type: 'string' },
   shard: { type: 'string', default: '1/1' },
   json: { type: 'boolean', default: false },
 } });
 const faults = Number(values.faults);
 const seeds = Number(values.seeds);
+const rate = values.rate === undefined ? undefined : Number(values.rate);
 const [shard, shards] = values.shard.split('/').map(Number) as [number, number];
 
 // Every world with up to `faults` faults, cut where the first fault falls.
-async function everyWorld({ name, ...rest }: Defence): Promise<Task[]> {
+async function everyWorld(defence: Defence): Promise<Task[]> {
   const tasks: Task[] = [];
   for (const setting of SETTINGS) {
-    const calm = await run({ name, ...rest }, setting, new Choices([]));
-    tasks.push({ kind: 'every', defence: name, setting, faults: 0, start: [] });
-    if (faults > 0) {
-      calm.choices.forEach(({ of }, at) => {
-        for (let value = 1; value < of; value += 1) {
-          tasks.push({ kind: 'every', defence: name, setting, faults: faults - 1,
-            start: [...Array<number>(at).fill(0), value] });
-        }
-      });
+    tasks.push({ kind: 'every', defence: defence.name, setting, faults: 0, start: [] });
+    for (const { start } of faults > 0 ? await firstFaults(defence, setting) : []) {
+      tasks.push({ kind: 'every', defence: defence.name, setting, faults: faults - 1, start });
     }
   }
   return tasks;
@@ -48,7 +44,7 @@ async function everyWorld({ name, ...rest }: Defence): Promise<Task[]> {
 function chanceWorlds({ name }: Defence): Task[] {
   const step = 50;
   return Array.from({ length: Math.ceil(seeds / step) }, (_, at) => (
-    { kind: 'chance', defence: name, from: at * step, to: Math.min(seeds, (at + 1) * step) }));
+    { kind: 'chance', defence: name, from: at * step, to: Math.min(seeds, (at + 1) * step), rate }));
 }
 
 const mine = (tasks: Task[]) => tasks.filter((_, at) => at % shards === shard - 1);
@@ -60,7 +56,8 @@ async function report(label: string, defence: Defence, tasks: Task[]): Promise<T
     return emptyTally();
   }
   const started = Date.now();
-  const tally = await performAll(tasks);
+  const tally = emptyTally();
+  (await performAll(tasks)).forEach((found) => add(tally, found));
   const cells = WRONGS.map((wrong) => share(tally[wrong], tally.worlds).padEnd(14));
   console.log(`${defence.name.padEnd(22)} ${label.padEnd(10)} ${String(tally.worlds).padStart(8)}  ${cells.join('')}`
     + `${Math.round((Date.now() - started) / 1000)}s`);

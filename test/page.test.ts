@@ -113,6 +113,48 @@ for (const sdk of SDKS) {
       assert.deepEqual(store.state.orders, ['socks']);
     });
 
+    // The conversation holds no result for a call: the page went, or its visitor pressed Stop, before it got there.
+    const conversationId = 'the visit';
+    const placedWithoutAWord = async () => {
+      const stuck = pageOn(['reply lost', ...Array<Fate>(20).fill('lost')]);
+      await stuck.tools.callTool('place_order', socks, { callId: 'order', conversationId });
+    };
+
+    for (const cut of ['a reload', 'Stop']) {
+      it(`lets no order leave in silence after a check cut short by ${cut}`, async () => {
+        await placedWithoutAWord();
+        assert.match(String(await pageOn([]).tools.callTool(CHECK_TOOL.name, {}, { callId: 'check', conversationId })),
+          /it went through, once/);
+        const stop = new AbortController();
+        const gone = pageOn([], { fetch: () => new Promise(() => {}) });
+        const check = gone.tools.callTool(CHECK_TOOL.name, {}, { callId: 'again', conversationId, signal: stop.signal });
+        if (cut === 'Stop') {
+          stop.abort();
+          await assert.rejects(check, /abort/i);
+        }
+        const next = pageOn([]);
+        assert.equal(next.tools.resume(CHECK_TOOL.name, 'again', { conversationId }), null);
+        assert.match(String(await next.tools.callTool('place_order', socks, { callId: 'more', conversationId })),
+          /^Tool error: This call was not sent\. An earlier place_order call.*Order #1 placed/s);
+        assert.deepEqual(store.state.orders, ['socks']);
+      });
+    }
+
+    for (const name of ['place_order', CHECK_TOOL.name]) {
+      it(`tells of an earlier order again when the result of ${name} that told of it never got there`, async () => {
+        await placedWithoutAWord();
+        assert.match(String(await pageOn([]).tools.callTool(name, socks, { callId: 'second', conversationId })),
+          /Order #1 placed/);
+        const { tools } = pageOn([]);
+        assert.equal(tools.resume(name, 'second', { conversationId }), null);
+        assert.match(String(await tools.callTool('place_order', socks, { callId: 'third', conversationId })),
+          /An earlier place_order call/);
+        assert.deepEqual(store.state.orders, ['socks']);
+        assert.equal(await tools.callTool('place_order', socks, { callId: 'fourth', conversationId }),
+          'Order #2 placed: 1 x socks.');
+      });
+    }
+
     it('closes the call a visitor stops, so it can\'t arrive after that', async () => {
       const handler = serve(sdk, register);
       let release = () => {};
