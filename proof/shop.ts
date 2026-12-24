@@ -3,7 +3,9 @@
 // browser lives on, and the proxy answers in the shop's place.
 
 import { createServer } from 'node:http';
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createSecureServer } from 'node:http2';
+import type { Http2ServerRequest } from 'node:http2';
 import type { AddressInfo } from 'node:net';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
@@ -15,6 +17,7 @@ import { z } from 'zod';
 import { bindOnce } from '../src/server.ts';
 import { sqliteStore } from '../src/sqlite.ts';
 import { KEY_META } from '../src/wire.ts';
+import { certificate } from './certificate.ts';
 
 // Six pictures, as a shop's page has: the browser opens a few connections for them, and keeps them for what comes next.
 const PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path d="M2 0h3v4l3 2v2H4L2 6z" fill="#175"/></svg>';
@@ -43,6 +46,16 @@ async function bodyOf(request: IncomingMessage): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
+function hangUp(request: IncomingMessage) {
+  const { stream } = request as unknown as Partial<Http2ServerRequest>;
+  if (stream) {
+    stream.session!.destroy();
+  } else {
+    request.socket.destroy();
+  }
+}
+
+export type Http = 'HTTP/1.1' | 'HTTP/2';
 export type Loss = 'connection' | 'proxy';
 
 export interface Order {
@@ -51,7 +64,7 @@ export interface Order {
   qty: number;
 }
 
-export async function openShop() {
+export async function openShop(http: Http) {
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, item TEXT, qty INTEGER)');
   const store = sqliteStore(db);
@@ -82,8 +95,8 @@ export async function openShop() {
   let losses: Loss[] = [];
   const deliveries: string[] = [];
 
-  const server = createServer({ keepAliveTimeout: 60_000 }, async (request, response) => {
-    const url = new URL(request.url!, `http://${request.headers.host}`);
+  const answer = async (request: IncomingMessage, response: ServerResponse) => {
+    const url = new URL(request.url!, origin);
     if (url.pathname !== '/mcp') {
       const file = files[url.pathname];
       await setTimeout(url.pathname === '/socks.svg' ? 100 : 0);
@@ -93,14 +106,15 @@ export async function openShop() {
     const body = await bodyOf(request);
     const call = request.method === 'POST' ? JSON.parse(String(body)) : {};
     const ordering = call.method === 'tools/call' && call.params.name === 'place_order';
-    const answer = await mcp.fetch(new Request(url, { method: request.method, headers: request.headers as HeadersInit,
+    const headers = Object.entries(request.headers as Record<string, string>).filter(([name]) => !name.startsWith(':'));
+    const reply = await mcp.fetch(new Request(url, { method: request.method, headers,
       ...(body.length > 0 && { body: new Uint8Array(body) }) }));
-    const said = Buffer.from(await answer.arrayBuffer());
+    const said = Buffer.from(await reply.arrayBuffer());
     if (ordering) {
       deliveries.push(String(call.params._meta?.[KEY_META] ?? 'no key'));
       const loss = losses.shift();
       if (loss === 'connection') {
-        request.socket.destroy();
+        hangUp(request);
         return;
       }
       if (loss === 'proxy') {
@@ -108,12 +122,17 @@ export async function openShop() {
         return;
       }
     }
-    response.writeHead(answer.status, Object.fromEntries(answer.headers)).end(said);
-  });
+    response.writeHead(reply.status, Object.fromEntries(reply.headers)).end(said);
+  };
+  // Node gives requests over HTTP/2 the face of those over HTTP/1.1.
+  const server = http === 'HTTP/2'
+    ? createSecureServer(certificate(), answer as unknown as Parameters<typeof createSecureServer>[1])
+    : createServer({ keepAliveTimeout: 60_000 }, answer);
   await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  const origin = `${http === 'HTTP/2' ? 'https' : 'http'}://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
   return {
-    origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    origin,
     deliveries,
     orders: () => db.prepare('SELECT * FROM orders').all() as unknown as Order[],
     // Starts again with no order, and with the answers of the next orders to lose.
@@ -123,7 +142,9 @@ export async function openShop() {
       losses = [...next];
     },
     close() {
-      server.closeAllConnections();
+      if ('closeAllConnections' in server) {
+        server.closeAllConnections();
+      }
       server.close();
     },
   };

@@ -1,4 +1,4 @@
-// The proof in a real browser: AI Connect's own chat, a real HTTP server, a real database, and one answer that is lost.
+// The proof in a real browser: AI Connect's own chat, a real HTTP server, a real database, and answers that get lost.
 //
 //   node proof/proof.ts chromium|firefox|webkit|chrome|msedge [folder for pictures]
 //
@@ -8,7 +8,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium, firefox, webkit } from 'playwright-core';
 import type { Page } from 'playwright-core';
 import { openShop } from './shop.ts';
-import type { Loss } from './shop.ts';
+import type { Http, Loss } from './shop.ts';
 
 const TROUBLES: { name: string; says: string; losses: Loss[] }[] = [
   { name: 'none', says: 'No answer is lost', losses: [] },
@@ -49,34 +49,37 @@ async function order(page: Page): Promise<{ approvals: number; said: string }> {
   }
 }
 
-const shop = await openShop();
 const browser = await launch();
 const wrong: string[] = [];
-console.log(`${name} ${browser.version()}\n`);
+console.log(`${name} ${browser.version()}`);
 try {
-  for (const { name: trouble, says, losses } of TROUBLES) {
-    console.log(says);
-    for (const tools of ['aiconnect', 'oncebound']) {
-      const context = await browser.newContext({ viewport: { width: 560, height: 640 }, deviceScaleFactor: 2 });
-      const page = await context.newPage();
-      shop.reset(losses);
-      await page.goto(`${shop.origin}/?tools=${tools}`);
-      const { approvals, said } = await order(page);
-      const orders = shop.orders().length;
-      console.log(`  ${tools.padEnd(10)}  ${approvals} approved  ${shop.deliveries.length} delivered  ${orders} placed  "${said}"`);
-      if (tools === 'oncebound' && (orders !== 1 || approvals !== 1 || !said.includes('Order #1 is placed'))) {
-        wrong.push(`Oncebound, ${trouble}: ${orders} orders for ${approvals} approvals, and the chat said "${said}"`);
+  for (const http of ['HTTP/1.1', 'HTTP/2'] satisfies Http[]) {
+    const shop = await openShop(http);
+    for (const { name: trouble, says, losses } of TROUBLES) {
+      console.log(`\n${http}. ${says}`);
+      for (const tools of ['aiconnect', 'oncebound']) {
+        const context = await browser.newContext({ viewport: { width: 560, height: 640 }, deviceScaleFactor: 2,
+          ignoreHTTPSErrors: true });
+        const page = await context.newPage();
+        shop.reset(losses);
+        await page.goto(`${shop.origin}/?tools=${tools}`);
+        const { approvals, said } = await order(page);
+        const orders = shop.orders().length;
+        console.log(`  ${tools.padEnd(10)}  ${approvals} approved  ${shop.deliveries.length} delivered  ${orders} placed  "${said}"`);
+        if (tools === 'oncebound' && (orders !== 1 || approvals !== 1 || !said.includes('Order #1 is placed'))) {
+          wrong.push(`Oncebound, ${http}, ${trouble}: ${orders} orders for ${approvals} approvals, and the chat said "${said}"`);
+        }
+        if (pictures) {
+          mkdirSync(pictures, { recursive: true });
+          await page.screenshot({ path: `${pictures}/${name}-${http.replace(/\W/g, '')}-${trouble}-${tools}.png` });
+        }
+        await context.close();
       }
-      if (pictures) {
-        mkdirSync(pictures, { recursive: true });
-        await page.screenshot({ path: `${pictures}/${name}-${trouble}-${tools}.png` });
-      }
-      await context.close();
     }
+    shop.close();
   }
 } finally {
   await browser.close();
-  shop.close();
 }
 wrong.forEach((line) => console.error(line));
 process.exitCode = wrong.length > 0 ? 1 : 0;
