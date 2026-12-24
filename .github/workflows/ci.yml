@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests, Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: once
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      POSTGRES_URL: postgres://postgres:once@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - name: The package, installed on its own
+        run: |
+          npm pack
+          mkdir "$RUNNER_TEMP/site" && cd "$RUNNER_TEMP/site"
+          npm init --yes > /dev/null
+          npm install --ignore-scripts "$GITHUB_WORKSPACE"/oncebound-*.tgz @tensorpass/aiconnect@0.1.27 zod@4
+          node --input-type=module --eval "
+            import { OnceToolSource } from 'oncebound';
+            import { bindOnce, memoryStore, outside } from 'oncebound/server';
+            import { postgresStore } from 'oncebound/postgres';
+            import { sqliteStore } from 'oncebound/sqlite';
+            console.log([OnceToolSource, bindOnce, memoryStore, outside, postgresStore, sqliteStore].map(({ name }) => name).join(' '));
+          "
+
+  simulate:
+    name: The simulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Every defence, in every world with one fault and in 2,000 others
+        run: npm run simulate -- --seeds 2000
+      - name: Oncebound, in every world with up to two faults
+        run: npm run simulate -- --only Oncebound --faults 2 --seeds 0
+
+  proof:
+    name: The proof, ${{ matrix.browser }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chromium, os: ubuntu-latest }
+          - { browser: firefox, os: ubuntu-latest }
+          - { browser: webkit, os: macos-latest }
+          - { browser: chrome, os: windows-latest }
+          - { browser: msedge, os: windows-latest }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # Windows has Chrome and Edge already.
+      - if: runner.os != 'Windows'
+        run: npx playwright-core install --with-deps ${{ matrix.browser }}
+      - run: npm run proof -- ${{ matrix.browser }} pictures
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.browser }}-${{ matrix.os }}
+          path: pictures
+          if-no-files-found: ignore
