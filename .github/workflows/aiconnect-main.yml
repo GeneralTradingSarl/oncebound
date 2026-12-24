@@ -1,0 +1,45 @@
+# The smallest case, on the main branch of AI Connect: one callTool, and what its server receives. Run by hand.
+name: AI Connect's main
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  one-call:
+    name: One call, ${{ matrix.browser }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chromium, os: ubuntu-latest }
+          - { browser: firefox, os: ubuntu-latest }
+          - { browser: webkit, os: macos-latest }
+    defaults:
+      run:
+        working-directory: aiconnect
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: oncebound
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tensorpass/aiconnect
+          path: aiconnect
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: cp ../oncebound/proof/one-call.mjs .
+      - name: One call
+        run: |
+          node --version
+          git log -1 --format='AI Connect at %h'
+          node one-call.mjs ${{ matrix.browser }}
