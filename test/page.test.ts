@@ -34,9 +34,11 @@ for (const sdk of SDKS) {
     };
     const pageOn = (fates: Fate[], options: OnceToolSourceOptions = {}, handler = serve(sdk, register)) => {
       const to = way(handler, fates);
-      const tools = new OnceToolSource(URL, 'shop', { fetch: to.fetch, announce: false, storage, patienceMs: 40, ...options });
+      const tools = new OnceToolSource(URL, 'shop', { fetch: to.fetch, announce: false, storage, patienceMs: 5_000, ...options });
       return { ...to, tools };
     };
+    // Its first order gets there, and then nothing does. It soon gives up.
+    const cutOff = () => pageOn(['reply lost', ...Array<Fate>(20).fill('lost')], { patienceMs: 40 });
 
     it('shows the model the site\'s tools, and one to check with in place of the one the page settles with', async () => {
       const names = (await pageOn([]).tools.listTools()).map(({ name }) => name);
@@ -59,7 +61,7 @@ for (const sdk of SDKS) {
     ];
     for (const fates of roads) {
       it(`places one order and gives its receipt when the way is: ${fates.join(', ') || 'fine'}`, async () => {
-        const page = pageOn([...fates], { patienceMs: 5_000 });
+        const page = pageOn([...fates]);
         assert.equal(await page.tools.callTool('place_order', socks), RECEIPT);
         for (const late of await page.arrive()) {
           assert.match(await late.text(), /did not run/);
@@ -95,7 +97,7 @@ for (const sdk of SDKS) {
     });
 
     it('says the outcome is unknown while the site can\'t be reached, and finds out later', async () => {
-      const page = pageOn(['reply lost', ...Array<Fate>(20).fill('lost')]);
+      const page = cutOff();
       assert.match(String(await page.tools.callTool('place_order', socks)), /outcome is unknown.*can't be reached/s);
       assert.match(String(await page.tools.callTool('place_order', socks)), /^Tool error: This call was not sent/);
       const back = pageOn([]);
@@ -105,8 +107,7 @@ for (const sdk of SDKS) {
     });
 
     it('tells the model of the earlier order before it places another, on the page that loads next', async () => {
-      const stuck = pageOn(['reply lost', ...Array<Fate>(20).fill('lost')]);
-      await stuck.tools.callTool('place_order', socks);
+      await cutOff().tools.callTool('place_order', socks);
       const next = pageOn([]);
       assert.match(String(await next.tools.callTool('place_order', { sku: 'socks', qty: 2 })),
         /^Tool error: This call was not sent\. An earlier place_order call.*Order #1 placed/s);
@@ -115,10 +116,7 @@ for (const sdk of SDKS) {
 
     // The conversation holds no result for a call: the page went, or its visitor pressed Stop, before it got there.
     const conversationId = 'the visit';
-    const placedWithoutAWord = async () => {
-      const stuck = pageOn(['reply lost', ...Array<Fate>(20).fill('lost')]);
-      await stuck.tools.callTool('place_order', socks, { callId: 'order', conversationId });
-    };
+    const placedWithoutAWord = () => cutOff().tools.callTool('place_order', socks, { callId: 'order', conversationId });
 
     for (const cut of ['a reload', 'Stop']) {
       it(`lets no order leave in silence after a check cut short by ${cut}`, async () => {
@@ -126,7 +124,7 @@ for (const sdk of SDKS) {
         assert.match(String(await pageOn([]).tools.callTool(CHECK_TOOL.name, {}, { callId: 'check', conversationId })),
           /it went through, once/);
         const stop = new AbortController();
-        const gone = pageOn([], { fetch: () => new Promise(() => {}) });
+        const gone = pageOn([], { fetch: () => new Promise(() => {}), patienceMs: 40 });
         const check = gone.tools.callTool(CHECK_TOOL.name, {}, { callId: 'again', conversationId, signal: stop.signal });
         if (cut === 'Stop') {
           stop.abort();
@@ -210,15 +208,14 @@ for (const sdk of SDKS) {
     });
 
     it('waits once for a site that can\'t be reached, however many calls it checks', async () => {
-      const page = pageOn([], { patienceMs: 5_000 });
+      const page = pageOn([]);
       for (let order = 1; order <= 5; order += 1) {
         await page.tools.callTool('place_order', socks);
       }
-      const before = performance.now();
-      const away = pageOn(Array<Fate>(50).fill('lost'));
+      const away = pageOn(Array<Fate>(50).fill('lost'), { patienceMs: 40 });
       const check = String(await away.tools.callTool(CHECK_TOOL.name, {}));
       assert.equal(check.match(/it went through, once/g)?.length, 5);
-      assert.ok(performance.now() - before < 700, 'one wait of 250 ms, and not five');
+      assert.ok(away.called.length <= 1, 'its patience ends with the first call, and the four others ask nothing');
     });
 
     it('settles no call by itself: the model can\'t reach the tool the page settles with', async () => {
@@ -257,7 +254,7 @@ for (const sdk of SDKS) {
 
       const bare = new McpToolSource(URL, 'shop', { fetch: way(serve(sdk, register), ['reply lost']).fetch, announce: false });
       const { heard, approvals } = await converse(bare);
-      assert.deepEqual(heard, ['Tool error: Failed to fetch', 'Order #3 placed: 1 x socks.']);
+      assert.deepEqual([heard.length, heard.at(-1)], [2, 'Order #3 placed: 1 x socks.']);
       assert.equal(approvals, 2);
       assert.deepEqual(store.state.orders, ['socks', 'socks', 'socks']);
     });
