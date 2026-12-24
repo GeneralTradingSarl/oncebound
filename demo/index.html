@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oncebound: an approved action that runs once</title>
+<meta name="description" content="One click on Approve can place three orders, and the chat says Done. See it happen in two of AI Connect's own chats, and see what stops it.">
+<meta property="og:title" content="One click on Approve. Three orders.">
+<meta property="og:description" content="Watch it happen in two real AI Connect chats, side by side, and see what stops it.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://generaltradingsarl.github.io/oncebound/">
+<meta property="og:image" content="https://generaltradingsarl.github.io/oncebound/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="b612-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="wrap top">
+  <a class="sign" href="#main">Oncebound</a>
+  <nav aria-label="This page">
+    <a href="#worlds" class="wide">The board</a>
+    <a href="#how">How it works</a>
+    <a href="https://github.com/GeneralTradingSarl/oncebound">GitHub</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="wrap opening">
+    <h1>One click on Approve. <em>Three orders.</em></h1>
+    <p>A shop writes the order, and restarts before its answer leaves. The browser finds its connection dead and sends the
+      request again, by itself: <a href="https://github.com/GeneralTradingSarl/oncebound#what-happens">Chrome, Edge and Firefox
+      all do</a>. The chat never knows, and says <q>Done</q>. Oncebound makes an approved action run once, and finds out what
+      became of it when its answer is lost.</p>
+  </section>
+
+  <section class="wrap" id="try" aria-labelledby="try-title">
+    <h2 id="try-title">Break the way to the shop</h2>
+    <p>Both chats are <a href="https://github.com/tensorpass/aiconnect">AI Connect</a>'s own, with its approval card. The
+      second one gets its tools through Oncebound. Choose a trouble, order, and press Approve in each.</p>
+    <form id="trouble">
+      <fieldset>
+        <legend>What goes wrong</legend>
+        <label><input type="radio" name="trouble" value="restart" checked><span>The shop restarts, twice</span></label>
+        <label><input type="radio" name="trouble" value="lost"><span>The answer gets lost</span></label>
+        <label><input type="radio" name="trouble" value="late"><span>The request comes late</span></label>
+        <label><input type="radio" name="trouble" value="silence"><span>The shop goes silent</span></label>
+        <label><input type="radio" name="trouble" value="nothing"><span>Nothing</span></label>
+      </fieldset>
+    </form>
+    <div class="go">
+      <button type="button" id="order">Order in both chats</button>
+      <p id="trouble-says" aria-live="polite"></p>
+    </div>
+    <div class="lanes">
+      <article class="lane" data-lane="alone" data-state="idle">
+        <h3>AI Connect alone</h3>
+        <div class="chat"></div>
+        <p class="tally" aria-live="polite">
+          <span class="approved"><b>0</b> <span>approvals</span></span>
+          <span class="orders"><b>0</b> <span>orders at the shop</span></span>
+          <span class="verdict"></span>
+        </p>
+        <div class="panel"><svg aria-hidden="true"></svg><ol class="told unseen"></ol></div>
+      </article>
+      <article class="lane" data-lane="once" data-state="idle">
+        <h3>With Oncebound</h3>
+        <div class="chat"></div>
+        <p class="tally" aria-live="polite">
+          <span class="approved"><b>0</b> <span>approvals</span></span>
+          <span class="orders"><b>0</b> <span>orders at the shop</span></span>
+          <span class="verdict"></span>
+        </p>
+        <div class="panel"><svg aria-hidden="true"></svg><ol class="told unseen"></ol></div>
+      </article>
+    </div>
+    <p class="small">Time runs down between the page and its shop. The chats, the MCP client and the MCP server are the
+      published packages. The shop runs inside this page, and the model is a script that believes what its tools tell it.</p>
+  </section>
+
+  <section class="board-band" id="worlds" aria-labelledby="worlds-title">
+    <div class="wrap">
+      <h2 id="worlds-title">Same bad luck, six defences</h2>
+      <p>Each lamp is a small world: a visitor who wants an order or two, a model, a shop, and a network far worse than
+        yours, where trouble strikes between one request in twenty and one in two. A place in the grid has the same people and the
+        same luck in all six rows. The first five are what AI Connect advises, what it has under way, and all of that
+        together. The worlds run now, in your browser, on the published packages.</p>
+      <ul class="legend">
+        <li><i class="lamp" data-state="well"></i>All is well</li>
+        <li><i class="lamp" data-state="doubled"></i>An order nobody asked for</li>
+        <li><i class="lamp" data-state="wrong"></i>The visitor was told wrong, or left without</li>
+      </ul>
+      <div class="board-and-story">
+        <div id="board"></div>
+        <aside id="story" hidden>
+          <h3></h3>
+          <p class="outcome"></p>
+          <ol></ol>
+          <p class="replay">Live it again: <code></code></p>
+        </aside>
+      </div>
+      <button type="button" id="again" disabled>Live other worlds</button>
+    </div>
+  </section>
+
+  <section class="wrap how" id="how" aria-labelledby="how-title">
+    <div>
+      <h2 id="how-title">Ask, and close the door while asking</h2>
+      <ol>
+        <li><h3>The page draws a key</h3>
+          <p>One for each call the visitor approved. The shop writes it in the same transaction as the order, so a request
+            that comes twice finds the key, and gets the first one's receipt.</p></li>
+        <li><h3>The question closes the key</h3>
+          <p>When an answer is lost, the page asks what became of the key. If no call has used it, the question itself
+            closes it, and a request that comes late is turned away. <q>It did not happen</q> is then a fact, and no longer
+            a guess.</p></li>
+        <li><h3>Only then does anything go on</h3>
+          <p>The order that happened gives its receipt again. The one that did not is sent again, under a new key. The
+            model never sees a key, and never has to guess.</p></li>
+      </ol>
+    </div>
+    <div class="code">
+      <figure>
+        <figcaption>The page</figcaption>
+<pre><code><del>chat.tools = new McpToolSource('/mcp');</del>
+<ins>chat.tools = new OnceToolSource('/mcp');</ins></code></pre>
+      </figure>
+      <figure>
+        <figcaption>The MCP server</figcaption>
+<pre><code><ins>const once = bindOnce(server, postgresStore(pool));</ins>
+<del>server.registerTool('order', config, async ({ sku }) =&gt; {</del>
+<del>  await pool.query('INSERT INTO orders …', [sku]);</del>
+<ins>once.registerTool('order', config, async ({ sku }, { tx }) =&gt; {</ins>
+<ins>  await tx.query('INSERT INTO orders …', [sku]);</ins>
+    return { content: [{ type: 'text', text: 'Placed.' }] };
+  });</code></pre>
+      </figure>
+    </div>
+  </section>
+
+  <section class="wrap" id="limits" aria-labelledby="limits-title">
+    <h2 id="limits-title">What it does not do</h2>
+    <ul class="limits">
+      <li>The keys live in the tab. A visitor who closes it, or goes on from another device, starts without them.</li>
+      <li>The action has to write through the transaction it is given. For a payment provider, <code>outside()</code> sends
+        the same key until the provider answers, so the provider has to take one.</li>
+      <li>A guarded tool answers in its own request. MCP tasks are not covered yet.</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>Oncebound is free software under the Apache License 2.0, by
+    <a href="https://github.com/GeneralTradingSarl">Ismael LADJOHOUNLOU</a>. It is built on AI Connect by TensorPass, and is
+    not a product of theirs. <a href="licenses.txt">Licences of what this page uses</a>.</p>
+</footer>
+<script src="main.js"></script>
+<script src="aiconnect-elements.js"></script>
+</body>
+</html>
