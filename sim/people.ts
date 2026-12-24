@@ -1,5 +1,5 @@
 // The model and the visitor. The model is a script, so a world is the same each time it runs. It does what language models
-// do with these results: it reads them all, the latest first, and it believes them.
+// do with these results: it believes them, and tells the visitor of one it had no time to tell of.
 
 import { isToolError } from '@tensorpass/aiconnect';
 import type { AssistantMessage, ChatMessage, ProviderSession } from '@tensorpass/aiconnect';
