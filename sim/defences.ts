@@ -1,0 +1,247 @@
+// The ways a site can protect an order placed through a chat. Each one is a page and a shop, and both are the real code:
+// AI Connect on the page, the MCP server SDK in the shop.
+
+import { APPROVAL_TOKEN_META, McpToolSource } from '@tensorpass/aiconnect';
+import type { ApprovalPolicy, McpFetch, ToolCallOptions, ToolSource } from '@tensorpass/aiconnect';
+import { issueApprovalToken, verifyApprovalToken } from '@tensorpass/aiconnect/approval-token';
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
+import { z } from 'zod';
+import { OnceToolSource } from '../src/index.ts';
+import { bindOnce, memoryStore } from '../src/server.ts';
+import type { Entry, Store } from '../src/server.ts';
+import { INTERRUPTED } from '../src/words.ts';
+import type { World } from './world.ts';
+
+export interface Order {
+  id: number;
+  sku: string;
+  qty: number;
+  // When the shop kept it.
+  at: number;
+  // When the page sent the request it came from.
+  sentAt: number;
+}
+
+export interface Shop {
+  orders: Order[];
+}
+
+export interface Site {
+  shop(): Shop;
+  // `body` is the request's, read already: a browser reads a stream on another thread, in a time that is not the world's.
+  receive(request: Request, body: unknown, crash: boolean): Promise<Response>;
+  tools(fetch: McpFetch, storage: Storage): ToolSource;
+  policy?: ApprovalPolicy;
+}
+
+export interface Defence {
+  name: string;
+  says: string;
+  build(world: World): Site;
+}
+
+const ADDRESS = 'https://shop.example/mcp';
+const NAME = 'shop';
+const ORDER_TOOL = {
+  description: 'Places an order.',
+  inputSchema: z.object({ sku: z.string(), qty: z.number().int(), note: z.string().optional() }),
+};
+const said = (text: string, isError = false) => ({ isError, content: [{ type: 'text' as const, text }] });
+const sentAtOf = (context: any) => Number(context.http.req.headers.get('x-sent-at'));
+
+function place(world: World, shop: Shop, sku: string, qty: number, sentAt: number): string {
+  const id = 1001 + shop.orders.length;
+  shop.orders.push({ id, sku, qty, at: Date.now(), sentAt });
+  world.note('shop', `writes order #${id}`);
+  return `Order #${id} placed: ${qty} x ${sku}.`;
+}
+
+// Each rule reads the shop, the call and the MCP request, and throws, or returns a refusal, or null to let the order
+// through.
+type Rule = (shop: Shop, args: { sku: string; qty: number; note?: string }, context: any) =>
+  string | null | Promise<string | null>;
+
+interface Advice {
+  rules?: Rule[];
+  policy?: ApprovalPolicy;
+  // The shop has a tool that lists the orders, and the model looks there before it orders again.
+  lists?: boolean;
+  source?: (source: McpToolSource) => ToolSource;
+}
+
+function plainSite(world: World, { rules = [], policy, lists = false, source = (each) => each }: Advice = {}): Site {
+  const shop: Shop = { orders: [] };
+  const handler = createMcpHandler(() => {
+    const server = new McpServer({ name: NAME, version: '1.0.0' });
+    server.registerTool('place_order', ORDER_TOOL, async (args, context) => {
+      for (const rule of rules) {
+        const refusal = await Promise.resolve(rule(shop, args, context)).catch((error: Error) => error.message);
+        if (refusal) {
+          world.note('shop', `refuses the order: ${refusal}`);
+          return said(refusal, true);
+        }
+      }
+      return said(place(world, shop, args.sku, args.qty, sentAtOf(context)));
+    });
+    if (lists) {
+      server.registerTool('list_orders', { description: 'Lists the visitor\'s orders.', annotations: { readOnlyHint: true } },
+        () => said(shop.orders.map(({ id, sku, qty }) => `Order #${id}: ${qty} x ${sku}`).join('\n') || 'No orders.'));
+    }
+    return server;
+  });
+  return {
+    shop: () => shop,
+    receive: (request, parsedBody) => handler.fetch(request, { parsedBody }),
+    tools: (fetch) => source(new McpToolSource(ADDRESS, NAME, { fetch, announce: false })),
+    policy,
+  };
+}
+
+// The README's one time approval token, issued by the site's server for a call the visitor's second factor confirmed.
+function oneTimeToken(): { rule: Rule; policy: ApprovalPolicy } {
+  const key = 'a key of the shop that no page ever sees';
+  const visitorId = 'visitor-1';
+  // Durable, as the README asks of a store: it outlives the shop's process.
+  const spent = new Set<string>();
+  const store = { consume: async (id: string) => !spent.has(id) && Boolean(spent.add(id)) };
+  return {
+    rule: async (_shop, args, context) => {
+      await verifyApprovalToken(String(context.mcpReq._meta?.[APPROVAL_TOKEN_META]),
+        { toolName: 'place_order', arguments: args, visitorId }, { key, store });
+      return null;
+    },
+    policy: {
+      mode: 'ask', rules: [{ tool: 'place_order', effect: 'verify' }], factor: 'code',
+      verifyAction: async ({ call }) => issueApprovalToken(
+        { toolName: call.name, arguments: call.arguments, visitorId, expiresAt: Date.now() + 300_000 }, key),
+    },
+  };
+}
+
+// The README's short window. It compares what is ordered, and not the note a model may word differently.
+const sameWithinAMinute: Rule = (shop, { sku, qty }) => (
+  shop.orders.some((order) => order.sku === sku && order.qty === qty && Date.now() - order.at < 60_000)
+    ? 'The same order was placed less than a minute ago, so this one is refused.' : null);
+
+// AI Connect with its open pull request #952: an answer lost on its way reads as 60 seconds of silence do, with an
+// unknown outcome. A failure the shop itself answered still reads as a failure.
+const lostIsUnknown = (source: McpToolSource): ToolSource => ({
+  listTools: (options) => source.listTools(options),
+  resume: (name, callId, options) => source.resume(name, callId, options),
+  callTool: (name, args, options: ToolCallOptions = {}) => source.callTool(name, args, options)
+    .catch((error: unknown) => {
+      if (options.signal?.aborted || typeof (error as { code?: unknown }).code === 'number') {
+        throw error;
+      }
+      return INTERRUPTED;
+    }),
+});
+
+function everythingAdvised(world: World): Site {
+  const { rule, policy } = oneTimeToken();
+  return plainSite(world, { rules: [sameWithinAMinute, rule], policy, lists: true, source: lostIsUnknown });
+}
+
+// One process of the shop, on the database it shares with the process after it. With `crash`, it dies just before it
+// commits an order, and does nothing more.
+function processOn(world: World, store: Store<Shop>, crash: boolean): Store<Shop> {
+  const crashed = new Error('The process died');
+  const never = () => new Promise<never>(() => {});
+  let dead = false;
+  return {
+    atomically: (key, work) => (dead ? never() : store.atomically(key, async (tx, known) => {
+      const next = await work(tx, known);
+      if (crash && !known && next.state === 'done') {
+        dead = true;
+        world.note('shop', 'dies before the commit, which undoes that order');
+        throw crashed;
+      }
+      return next;
+    }).catch((error: unknown) => (error === crashed ? never() : Promise.reject(error)))),
+  };
+}
+
+function onceSite(world: World, { store = memoryStore<Shop>({ orders: [] }), remembers = true }: {
+  store?: Store<Shop> & { state: Shop }; remembers?: boolean } = {}): Site {
+  const serve = (crash: boolean) => createMcpHandler(() => {
+    const server = new McpServer({ name: NAME, version: '1.0.0' });
+    bindOnce(server, processOn(world, store, crash)).registerTool('place_order', ORDER_TOOL,
+      ({ sku, qty }, { tx, request }) => said(place(world, tx, sku, qty, sentAtOf(request))));
+    return server;
+  });
+  return {
+    shop: () => store.state,
+    receive: (request, parsedBody, crash) => serve(crash).fetch(request, { parsedBody }),
+    tools: (fetch, storage) => new OnceToolSource(ADDRESS, NAME,
+      { fetch, announce: false, storage: remembers ? storage : null }),
+  };
+}
+
+// Oncebound with one part taken out, to show that each is needed, and that the simulator notices.
+
+// Says that a key no call has used is closed, and leaves it open.
+function neverClosing(): Store<Shop> & { state: Shop } {
+  const store = memoryStore<Shop>({ orders: [] });
+  return {
+    get state() {
+      return store.state;
+    },
+    async atomically(key, work) {
+      let unkept: Entry | undefined;
+      try {
+        return await store.atomically(key, async (tx, known) => {
+          const next = await work(tx, known);
+          if (!known && next.state === 'closed') {
+            unkept = next;
+            throw new Error('Not kept');
+          }
+          return next;
+        });
+      } catch (error) {
+        if (unkept) {
+          return unkept;
+        }
+        throw error;
+      }
+    },
+  };
+}
+
+// Writes the order, then its entry, in two transactions.
+function keepingApart(): Store<Shop> & { state: Shop } {
+  const state: Shop = { orders: [] };
+  const entries = new Map<string, Entry>();
+  return {
+    state,
+    async atomically(key, work) {
+      const entry = await work(state, entries.get(key));
+      entries.set(key, entry);
+      return entry;
+    },
+  };
+}
+
+// The first five are the advice of AI Connect's README and of its open pull requests, one by one and then together.
+export const DEFENCES: Defence[] = [
+  { name: 'approval card', says: 'the visitor approves each order on a card', build: (world) => plainSite(world) },
+  { name: 'one time token', says: 'a second factor gives each approval a token the shop takes once',
+    build: (world) => {
+      const { rule, policy } = oneTimeToken();
+      return plainSite(world, { rules: [rule], policy });
+    } },
+  { name: 'one minute window', says: 'the shop refuses the same order within a minute',
+    build: (world) => plainSite(world, { rules: [sameWithinAMinute] }) },
+  { name: 'look first', says: 'a lost answer reads as unknown (#952), and the model lists the orders before it orders again',
+    build: (world) => plainSite(world, { lists: true, source: lostIsUnknown }) },
+  { name: 'all four', says: 'the card, the token, the window and the list together', build: everythingAdvised },
+  { name: 'Oncebound', says: 'the page settles a lost call before it does anything else', build: (world) => onceSite(world) },
+];
+
+export const SABOTAGED: Defence[] = [
+  { name: 'closes nothing', says: 'a key no call has used is said to be closed, and stays open',
+    build: (world) => onceSite(world, { store: neverClosing() }) },
+  { name: 'keeps the entry apart', says: 'an order and its entry are written in two transactions',
+    build: (world) => onceSite(world, { store: keepingApart() }) },
+  { name: 'forgets on reload', says: 'the page keeps its calls in memory alone',
+    build: (world) => onceSite(world, { remembers: false }) },
+];
