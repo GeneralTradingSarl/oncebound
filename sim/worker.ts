@@ -2,7 +2,7 @@
 // alone in one.
 
 import { parentPort } from 'node:worker_threads';
-import { DEFENCES, SABOTAGED } from './defences.ts';
+import { ALL } from './defences.ts';
 import { chance, count, emptyTally, explore } from './explore.ts';
 import type { Setting, Tally } from './explore.ts';
 
@@ -11,7 +11,7 @@ export type Task = { defence: string } & (
   | { kind: 'chance'; from: number; to: number; rate?: number });
 
 export async function perform(task: Task): Promise<Tally> {
-  const defence = [...DEFENCES, ...SABOTAGED].find(({ name }) => name === task.defence)!;
+  const defence = ALL.find(({ name }) => name === task.defence)!;
   const tally = emptyTally();
   if (task.kind === 'every') {
     await explore(defence, task.setting, task.faults, (outcome) => count(tally, task.setting, outcome), task.start);

@@ -9,7 +9,7 @@
 // defence proves nothing about a sound one.
 
 import { parseArgs } from 'node:util';
-import { DEFENCES, SABOTAGED } from './defences.ts';
+import { ALL, SABOTAGED } from './defences.ts';
 import type { Defence } from './defences.ts';
 import { add, emptyTally, firstFaults, SETTINGS, shrink, WRONGS } from './explore.ts';
 import type { Tally } from './explore.ts';
@@ -72,7 +72,7 @@ async function report(label: string, defence: Defence, tasks: Task[]): Promise<T
   return tally;
 }
 
-const chosen = [...DEFENCES, ...SABOTAGED].filter(({ name }) => !values.only || values.only.includes(name));
+const chosen = ALL.filter(({ name }) => !values.only || values.only.includes(name));
 const upTo = `${faults} fault${faults === 1 ? '' : 's'}`;
 console.log(`${'defence'.padEnd(22)} ${'worlds'.padEnd(10)} ${'lived'.padStart(8)}  `
   + WRONGS.map((wrong) => wrong.padEnd(14)).join(''));

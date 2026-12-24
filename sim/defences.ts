@@ -66,10 +66,12 @@ interface Advice {
   policy?: ApprovalPolicy;
   // The shop has a tool that lists the orders, and the model looks there before it orders again.
   lists?: boolean;
-  source?: (source: McpToolSource) => ToolSource;
+  source?: (fetch: McpFetch) => ToolSource;
 }
 
-function plainSite(world: World, { rules = [], policy, lists = false, source = (each) => each }: Advice = {}): Site {
+const plainSource = (fetch: McpFetch) => new McpToolSource(ADDRESS, NAME, { fetch, announce: false });
+
+function plainSite(world: World, { rules = [], policy, lists = false, source = plainSource }: Advice = {}): Site {
   const shop: Shop = { orders: [] };
   const handler = createMcpHandler(() => {
     const server = new McpServer({ name: NAME, version: '1.0.0' });
@@ -92,13 +94,14 @@ function plainSite(world: World, { rules = [], policy, lists = false, source = (
   return {
     shop: () => shop,
     receive: (request, parsedBody) => handler.fetch(request, { parsedBody }),
-    tools: (fetch) => source(new McpToolSource(ADDRESS, NAME, { fetch, announce: false })),
+    tools: (fetch) => source(fetch),
     policy,
   };
 }
 
-// The README's one time approval token, issued by the site's server for a call the visitor's second factor confirmed.
-function oneTimeToken(): { rule: Rule; policy: ApprovalPolicy } {
+// The README's one time approval token, issued by the site's server for a call the visitor's second factor confirmed. It
+// lives five minutes there.
+function oneTimeToken(lifeMs = 300_000): { rule: Rule; policy: ApprovalPolicy } {
   const key = 'a key of the shop that no page ever sees';
   const visitorId = 'visitor-1';
   // Durable, as the README asks of a store: it outlives the shop's process.
@@ -113,7 +116,7 @@ function oneTimeToken(): { rule: Rule; policy: ApprovalPolicy } {
     policy: {
       mode: 'ask', rules: [{ tool: 'place_order', effect: 'verify' }], factor: 'code',
       verifyAction: async ({ call }) => issueApprovalToken(
-        { toolName: call.name, arguments: call.arguments, visitorId, expiresAt: Date.now() + 300_000 }, key),
+        { toolName: call.name, arguments: call.arguments, visitorId, expiresAt: Date.now() + lifeMs }, key),
     },
   };
 }
@@ -123,22 +126,32 @@ const sameWithinAMinute: Rule = (shop, { sku, qty }) => (
   shop.orders.some((order) => order.sku === sku && order.qty === qty && Date.now() - order.at < 60_000)
     ? 'The same order was placed less than a minute ago, so this one is refused.' : null);
 
-// AI Connect with its open pull request #952: an answer lost on its way reads as 60 seconds of silence do, with an
-// unknown outcome. A failure the shop itself answered still reads as a failure.
-const lostIsUnknown = (source: McpToolSource): ToolSource => ({
-  listTools: (options) => source.listTools(options),
-  resume: (name, callId, options) => source.resume(name, callId, options),
-  callTool: (name, args, options: ToolCallOptions = {}) => source.callTool(name, args, options)
-    .catch((error: unknown) => {
-      if (options.signal?.aborted || typeof (error as { code?: unknown }).code === 'number') {
-        throw error;
-      }
-      return INTERRUPTED;
-    }),
-});
+// AI Connect with its pull request #952, merged on 24 December 2026 and in no release yet: an answer lost on its way reads
+// as 60 seconds of silence do, with an unknown outcome. What the shop itself answered still reads as a failure, and so does
+// a call that never left, when the handshake before it failed.
+function lostIsUnknown(fetch: McpFetch): ToolSource {
+  let left = false;
+  const source = plainSource((url, init) => {
+    left ||= typeof init?.body === 'string' && JSON.parse(init.body).method === 'tools/call';
+    return fetch(url, init);
+  });
+  return {
+    listTools: (options) => source.listTools(options),
+    resume: (name, callId, options) => source.resume(name, callId, options),
+    callTool: (name, args, options: ToolCallOptions = {}) => {
+      left = false;
+      return source.callTool(name, args, options).catch((error: unknown) => {
+        if (options.signal?.aborted || !left || typeof (error as { code?: unknown }).code === 'number') {
+          throw error;
+        }
+        return INTERRUPTED;
+      });
+    },
+  };
+}
 
-function everythingAdvised(world: World): Site {
-  const { rule, policy } = oneTimeToken();
+function everythingAdvised(world: World, tokenLifeMs?: number): Site {
+  const { rule, policy } = oneTimeToken(tokenLifeMs);
   return plainSite(world, { rules: [sameWithinAMinute, rule], policy, lists: true, source: lostIsUnknown });
 }
 
@@ -221,7 +234,7 @@ function keepingApart(): Store<Shop> & { state: Shop } {
   };
 }
 
-// The first five are the advice of AI Connect's README and of its open pull requests, one by one and then together.
+// The first five are the advice of AI Connect's README, one by one and then together.
 export const DEFENCES: Defence[] = [
   { name: 'approval card', says: 'the visitor approves each order on a card', build: (world) => plainSite(world) },
   { name: 'one time token', says: 'a second factor gives each approval a token the shop takes once',
@@ -233,8 +246,15 @@ export const DEFENCES: Defence[] = [
     build: (world) => plainSite(world, { rules: [sameWithinAMinute] }) },
   { name: 'look first', says: 'a lost answer reads as unknown (#952), and the model lists the orders before it orders again',
     build: (world) => plainSite(world, { lists: true, source: lostIsUnknown }) },
-  { name: 'all four', says: 'the card, the token, the window and the list together', build: everythingAdvised },
+  { name: 'all four', says: 'the card, the token, the window and the list together',
+    build: (world) => everythingAdvised(world) },
   { name: 'Oncebound', says: 'the page settles a lost call before it does anything else', build: (world) => onceSite(world) },
+];
+
+// The four again, with a token that dies before the window does: a request held longer than that finds its token dead.
+export const SHARPENED: Defence[] = [
+  { name: 'all four, short token', says: 'the same, and the token lives one minute, as long as the window',
+    build: (world) => everythingAdvised(world, 60_000) },
 ];
 
 export const SABOTAGED: Defence[] = [
@@ -245,3 +265,5 @@ export const SABOTAGED: Defence[] = [
   { name: 'forgets on reload', says: 'the page keeps its calls in memory alone',
     build: (world) => onceSite(world, { remembers: false }) },
 ];
+
+export const ALL: Defence[] = [...DEFENCES, ...SHARPENED, ...SABOTAGED];

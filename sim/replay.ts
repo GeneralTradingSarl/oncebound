@@ -4,14 +4,14 @@
 // world's choices. A world is these four and nothing else, so it is the same each time.
 
 import { Choices } from './choices.ts';
-import { DEFENCES, SABOTAGED } from './defences.ts';
+import { ALL } from './defences.ts';
 import { run, WRONGS } from './explore.ts';
 import { show } from './world.ts';
 
 const [name, habits = '0', wanted = '1', list = ''] = process.argv.slice(2);
-const defence = [...DEFENCES, ...SABOTAGED].find((each) => each.name === name);
+const defence = ALL.find((each) => each.name === name);
 if (!defence) {
-  console.error(`Name one of: ${[...DEFENCES, ...SABOTAGED].map((each) => each.name).join(', ')}`);
+  console.error(`Name one of: ${ALL.map((each) => each.name).join(', ')}`);
   process.exit(1);
 }
 const outcome = await run(defence, { habits: Number(habits), wanted: Number(wanted) },

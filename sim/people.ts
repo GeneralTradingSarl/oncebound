@@ -22,23 +22,45 @@ export const ANOTHER = 'Order one more pair, the same.';
 export const AGAIN = 'Please try again.';
 export const DID_IT = 'Did my order go through? If not, place it.';
 
-// How the model's last words begin, which is how the visitor understands them. `earlier` says that an order asked for
-// before this one went through, and that this one was not placed.
-export type Said = 'done' | 'failed' | 'unknown' | 'earlier';
-const say = (said: Said, words: string) => ({ role: 'assistant' as const, content: `${said}: ${words}` });
+// How the model's last words begin, which is how the visitor understands them: what became of what they asked, and how many
+// orders this tells them of. `earlier` says that an order asked for before this one went through, and that this one was not
+// placed.
+export interface Heard {
+  said: 'done' | 'failed' | 'unknown' | 'earlier';
+  orders: number;
+  words: string;
+}
+const say = (said: Heard['said'], words: string, orders = /done|earlier/.test(said) ? 1 : 0) => (
+  { role: 'assistant' as const, content: `${said} ${orders}: ${words}` });
+
+export function hear(content: string): Heard | null {
+  const [, said, orders, words] = content.match(/^(\w+) (\d+): (.*)$/s) ?? [];
+  return said ? { said: said as Heard['said'], orders: Number(orders), words: words! } : null;
+}
 
 const content = (message: ChatMessage) => (typeof message.content === 'string' ? message.content
   : JSON.stringify(message.content));
 const unknown = (result: string) => /outcome is unknown|still unknown/.test(result);
-const CHECKERS = ['check_last_actions', 'list_orders'];
+// A shop that refuses an order for being the same as a recent one has that one.
+const repeated = (result: string) => /The same order was placed/.test(result);
+const LIST = 'list_orders';
+const CHECKERS = ['check_last_actions', LIST];
 
-// What the chat tells the visitor of the order in this result, or null when it holds none they have not heard of.
+// Whether an order may have gone through without a word: its outcome was unknown, and the shop's list was not read since.
+function inDoubt(messages: ChatMessage[]): boolean {
+  const latest = (name: string, says: (result: string) => boolean) => (
+    messages.findLastIndex((message) => message.role === 'tool' && message.name === name && says(content(message))));
+  return latest('place_order', unknown) > latest(LIST, (result) => !isToolError(result));
+}
+
+// What the chat tells the visitor of the orders in this result, or null when it holds none they have not heard of.
 function newsOf(message: ChatMessage, confirmed: number): AssistantMessage | null {
   const result = content(message);
   if (message.role === 'tool' && CHECKERS.includes(message.name!)) {
-    // An order more than those the chat already confirmed is the one in doubt.
-    const orders = result.match(message.name === 'list_orders' ? /Order #/g : /it went through/g)?.length ?? 0;
-    return !isToolError(result) && orders > confirmed ? say('done', 'it did go through.') : null;
+    // Every order more than those the chat already confirmed was in doubt.
+    const orders = result.match(message.name === LIST ? /Order #/g : /it went through/g)?.length ?? 0;
+    const news = isToolError(result) ? 0 : orders - confirmed;
+    return news > 0 ? say('done', news === 1 ? 'it did go through.' : `${news} orders did go through.`, news) : null;
   }
   if (!isToolError(result)) {
     return say('done', result);
@@ -61,42 +83,47 @@ export function scriptedModel(world: World, { eager, rewords }: Habits): Provide
     const place = () => call('place_order', { sku: 'wool-socks', qty: 1, ...(rewords && tries + asked > 1
       && { note: `Try ${tries + 1}, at ${world.clock.elapsed}` }) });
     const checker = CHECKERS.find((name) => offered.includes(name));
-    const confirmed = messages.filter((message) => message.role === 'assistant'
-      && /^(done|earlier):/.test(content(message))).length;
+    const confirmed = messages.filter((message) => message.role === 'assistant')
+      .reduce((sum, message) => sum + (hear(content(message))?.orders ?? 0), 0);
     const last = messages.at(-1)!;
 
     if (last.role !== 'tool') {
       // The page may go, or the visitor press Stop, once a tool has answered and before the chat has said a word. The
       // conversation holds that answer, so the visitor hears of the order now.
       const unsaid = messages[asked - 1];
-      return (unsaid?.role === 'tool' && newsOf(unsaid, confirmed))
-        || (content(last) === DID_IT && checker ? call(checker) : place());
+      const news = unsaid?.role === 'tool' && newsOf(unsaid, confirmed);
+      if (news) {
+        return news;
+      }
+      // Where the shop has a list, the model reads it before any order while an earlier one is in doubt.
+      return checker && (content(last) === DID_IT || (checker === LIST && inDoubt(messages))) ? call(checker) : place();
     }
     const news = newsOf(last, confirmed);
     if (news) {
       return news;
     }
     const result = content(last);
+    const again = offered.includes('place_order') && tries < 2;
     if (CHECKERS.includes(last.name!)) {
       if (isToolError(result) || unknown(result)) {
         return say('unknown', 'the shop does not answer, so I can\'t tell yet.');
       }
-      return offered.includes('place_order') ? place() : say('failed', 'it did not go through.');
+      return again && !results.some((earlier) => repeated(content(earlier))) ? place()
+        : say('failed', 'it did not go through.');
     }
-    // A shop that refuses an order for being the same as a recent one has that one. When the chat never told the visitor
-    // of it, it is the order whose answer was lost.
-    if (/The same order was placed/.test(result)) {
+    if (checker && (unknown(result) || repeated(result))) {
+      return call(checker);
+    }
+    // Without a list, the order that the shop calls the same is the one whose answer was lost, when the chat never told the
+    // visitor of any.
+    if (repeated(result)) {
       return confirmed === 0 ? say('done', 'the shop already has it.')
         : say('failed', 'the shop refuses the same order twice in a minute.');
     }
-    if (unknown(result)) {
-      if (checker && !results.some((earlier) => earlier.name === checker)) {
-        return call(checker);
-      }
-      return eager && !checker && tries < 2 && offered.includes('place_order') ? place()
-        : say('unknown', 'I don\'t know whether your order went through.');
+    if (eager && again) {
+      return place();
     }
-    return eager && tries < 2 && offered.includes('place_order') ? place()
+    return unknown(result) ? say('unknown', 'I don\'t know whether your order went through.')
       : say('failed', 'your order was not placed.');
   }
 

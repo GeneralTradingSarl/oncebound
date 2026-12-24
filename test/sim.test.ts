@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Choices, seeded } from '../sim/choices.ts';
 import { Clock } from '../sim/clock.ts';
-import { DEFENCES, SABOTAGED } from '../sim/defences.ts';
+import { ALL, DEFENCES, SABOTAGED } from '../sim/defences.ts';
 import { chance, count, emptyTally, explore, run, SETTINGS, shrink } from '../sim/explore.ts';
 import { FATES } from '../sim/network.ts';
 import { show } from '../sim/world.ts';
 
-const defence = (name: string) => [...DEFENCES, ...SABOTAGED].find((each) => each.name === name)!;
+const defence = (name: string) => ALL.find((each) => each.name === name)!;
 
 describe('the clock', () => {
   it('waits an hour in no time, in the order the timers are due', async () => {
@@ -63,6 +63,14 @@ describe('a world', () => {
     const { verdict, list: needed } = await shrink(defence('approval card'), { habits: 0, wanted: 1 }, list, 'doubled');
     assert.ok(verdict.doubled);
     assert.deepEqual(needed, [0, 0, 1]);
+  });
+
+  it('has a request that is held get past all four, unless its token dies before the window does', async () => {
+    const heldWhileThePageReloads = [0, 0, 8, 1];
+    for (const [name, placed] of [['all four', 2], ['all four, short token', 1], ['Oncebound', 1]] as const) {
+      const { orders } = await run(defence(name), { habits: 0, wanted: 1 }, new Choices(heldWhileThePageReloads));
+      assert.equal(orders, placed, name);
+    }
   });
 });
 

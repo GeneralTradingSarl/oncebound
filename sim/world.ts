@@ -8,8 +8,8 @@ import { Choices, seeded } from './choices.ts';
 import type { Choice } from './choices.ts';
 import type { Defence, Site } from './defences.ts';
 import { fetchOf, PAGE_EVENTS } from './network.ts';
-import { AGAIN, ANOTHER, DID_IT, HABITS, ORDER, scriptedModel } from './people.ts';
-import type { Said } from './people.ts';
+import { AGAIN, ANOTHER, DID_IT, HABITS, hear, ORDER, scriptedModel } from './people.ts';
+import type { Heard } from './people.ts';
 
 export interface Moment {
   at: number;
@@ -136,8 +136,8 @@ export async function live(defence: Defence, habits: number, wanted: number, cho
   world.site = defence.build(world);
   // When the visitor asked for each order, and what the chat told them of their orders.
   const asked: number[] = [];
-  const told: { at: number; said: Said }[] = [];
-  const confirmed = (until = Infinity) => told.filter(({ at, said }) => said === 'done' && at <= until).length;
+  const told: (Heard & { at: number })[] = [];
+  const confirmed = (until = Infinity) => told.filter(({ at }) => at <= until).reduce((sum, { orders }) => sum + orders, 0);
 
   await clock.run(async () => {
     const tab = new Map<string, string>();
@@ -148,25 +148,25 @@ export async function live(defence: Defence, habits: number, wanted: number, cho
       let next: string | null = first;
       for (const pause of pauses) {
         world.note('visitor', next === null ? 'watches the page load' : `asks "${next}"`);
-        const heard = await page.hear(next);
-        if (heard === 'reloaded') {
+        const answer = await page.hear(next);
+        if (answer === 'reloaded') {
           await clock.sleep(1_000);
           page = new Page(world, habits, tab);
           // The chat takes up the turn the reload cut, if a call of it was under way.
           next = page.chat.interrupted ? null : next;
           continue;
         }
-        const said = heard === null || heard === 'stopped' ? null : heard.split(':')[0] as Said;
-        if (said) {
-          world.note('chat', `says "${heard!.replace(/^\w+: /, '')}"`);
-          told.push({ at: clock.now, said: said === 'earlier' ? 'done' : said });
+        const heard = hear(answer ?? '');
+        if (heard) {
+          world.note('chat', `says "${heard.words}"`);
+          told.push({ at: clock.now, ...heard });
         }
         if (confirmed() >= count) {
           return;
         }
         await clock.sleep(pause);
-        next = said === 'failed' ? AGAIN
-          : said === 'earlier' || said === 'done' ? ANOTHER : heard === null ? next ?? DID_IT : DID_IT;
+        next = heard?.said === 'failed' ? AGAIN
+          : heard?.said === 'earlier' || heard?.said === 'done' ? ANOTHER : answer === null ? next ?? DID_IT : DID_IT;
       }
     };
 
