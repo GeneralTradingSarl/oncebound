@@ -30,7 +30,7 @@ type Content = string | ToolResultPart[];
 
 // How often an action whose key the site closed is sent again before the visitor is told it did not run.
 const SENDS = 3;
-// How long the site has to say what became of a key, before it is asked again.
+// How long the site has to answer a question about a key, or to give an answer again, before it is asked once more.
 const ANSWER_MS = 5_000;
 const FIRST_WAIT_MS = 250;
 const LONGEST_WAIT_MS = 4_000;
@@ -241,14 +241,13 @@ export class OnceToolSource implements ToolSource {
   }
 
   // The answer the site gave a call that is done or refused, read again under the same key. It runs nothing.
-  private async answerOf(call: Call, options: ToolCallOptions): Promise<Content> {
-    const deadline = Date.now() + this.patienceMs;
+  private async answerOf(call: Call, options: ToolCallOptions, deadline = Date.now() + this.patienceMs): Promise<Content> {
     for (let wait = FIRST_WAIT_MS; Date.now() < deadline; wait = Math.min(2 * wait, LONGEST_WAIT_MS)) {
-      const sent = await this.send(call, options);
-      if ('answer' in sent) {
+      const sent = await this.inTime(options.signal, (signal) => this.send(call, { ...options, signal }));
+      if (sent && 'answer' in sent) {
         return sent.answer;
       }
-      if (sent.heard) {
+      if (sent?.heard) {
         return sent.failure;
       }
       await pause(wait, options.signal);
@@ -257,11 +256,11 @@ export class OnceToolSource implements ToolSource {
   }
 
   // Asks the site what became of a call until it says so, or null once patience runs out.
-  private async outcomeOf(call: Call, signal?: AbortSignal): Promise<Call['outcome'] | null> {
+  private async outcomeOf(call: Call, signal?: AbortSignal, deadline = Date.now() + this.patienceMs):
+    Promise<Call['outcome'] | null> {
     if (call.outcome) {
       return call.outcome;
     }
-    const deadline = Date.now() + this.patienceMs;
     for (let wait = FIRST_WAIT_MS; ; wait = Math.min(2 * wait, LONGEST_WAIT_MS)) {
       const outcome = await this.ask(call, signal);
       if (outcome && outcome !== 'running') {
@@ -276,14 +275,21 @@ export class OnceToolSource implements ToolSource {
   }
 
   private async ask(call: Call, signal?: AbortSignal): Promise<Outcome | null> {
+    const said = await this.inTime(signal, (asking) => (
+      this.source.callTool(SETTLE_TOOL, { key: call.key, tool: call.tool }, { signal: asking })));
+    return typeof said === 'string' && OUTCOMES.includes(said) ? said as Outcome : null;
+  }
+
+  // What the site answers, or null when it fails to or takes too long. Rejects only once `signal` aborts.
+  private async inTime<Answer>(signal: AbortSignal | undefined, ask: (signal: AbortSignal) => Promise<Answer>):
+    Promise<Answer | null> {
     signal?.throwIfAborted();
     const asking = new AbortController();
     const stop = () => asking.abort(signal!.reason);
     signal?.addEventListener('abort', stop, { once: true });
     const timer = setTimeout(() => asking.abort(new DOMException('No answer in time', 'TimeoutError')), ANSWER_MS);
     try {
-      const said = await this.source.callTool(SETTLE_TOOL, { key: call.key, tool: call.tool }, { signal: asking.signal });
-      return typeof said === 'string' && OUTCOMES.includes(said) ? said as Outcome : null;
+      return await ask(asking.signal);
     } catch {
       signal?.throwIfAborted();
       return null;
@@ -293,7 +299,7 @@ export class OnceToolSource implements ToolSource {
     }
   }
 
-  // What the model's check reads: each of the latest calls, and what became of it.
+  // What the model's check reads: each of the latest calls, and what became of it. All of them share one patience.
   private async check(options: ToolCallOptions): Promise<Content> {
     // A model that asks was not told, or its visitor was not. So the last call of each tool is in doubt until this check
     // answers. One that is cut short, by a reload or by Stop, then lets no other call leave in silence.
@@ -306,26 +312,28 @@ export class OnceToolSource implements ToolSource {
     if (calls.length === 0) {
       return 'No action was done on this site from this tab.';
     }
+    const deadline = Date.now() + this.patienceMs;
     const lines: string[] = [];
     const settled: [Call, Call['outcome']][] = [];
     for (const call of calls) {
-      const outcome = await this.outcomeOf(call, options.signal);
+      const outcome = await this.outcomeOf(call, options.signal, deadline);
       if (outcome && !call.told) {
         settled.push([call, outcome]);
       }
       lines.push(`- ${call.tool} ${JSON.stringify(call.args)}, asked at ${new Date(call.at).toISOString()}: `
-        + await this.report(call, outcome, options));
+        + await this.report(call, outcome, options, deadline));
     }
     settled.forEach(([call, outcome]) => this.told(call, outcome, options));
     return `The latest actions of this tab, oldest first:\n${lines.join('\n')}`;
   }
 
-  private async report(call: Call, outcome: Call['outcome'] | null, options: ToolCallOptions): Promise<string> {
+  private async report(call: Call, outcome: Call['outcome'] | null, options: ToolCallOptions, deadline: number):
+    Promise<string> {
     if (!outcome) {
       return 'still unknown, the site can\'t be reached right now.';
     }
     if (outcome === 'done') {
-      return `it went through, once. The site answered: ${textOf(await this.answerOf(call, options))}`;
+      return `it went through, once. The site answered: ${textOf(await this.answerOf(call, options, deadline))}`;
     }
     return `it did not happen, and can't happen later.${call.told ? '' : ' Do it again if the visitor still wants it.'}`;
   }

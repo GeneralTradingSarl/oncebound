@@ -209,6 +209,18 @@ for (const sdk of SDKS) {
       assert.equal(store.state.orders.length, 2);
     });
 
+    it('waits once for a site that can\'t be reached, however many calls it checks', async () => {
+      const page = pageOn([], { patienceMs: 5_000 });
+      for (let order = 1; order <= 5; order += 1) {
+        await page.tools.callTool('place_order', socks);
+      }
+      const before = performance.now();
+      const away = pageOn(Array<Fate>(50).fill('lost'));
+      const check = String(await away.tools.callTool(CHECK_TOOL.name, {}));
+      assert.equal(check.match(/it went through, once/g)?.length, 5);
+      assert.ok(performance.now() - before < 700, 'one wait of 250 ms, and not five');
+    });
+
     it('settles no call by itself: the model can\'t reach the tool the page settles with', async () => {
       const { tools } = pageOn([]);
       const offered = await tools.listTools();
