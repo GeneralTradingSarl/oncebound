@@ -1,4 +1,5 @@
-# The smallest case, on the main branch of AI Connect: one callTool, and what its server receives. Run by hand.
+# The main branch of AI Connect, which is ahead of its releases: the smallest case, one callTool and what its server
+# receives, and then Oncebound on that branch, in the place of the published packages. Run by hand.
 name: AI Connect's main
 
 on: workflow_dispatch
@@ -7,20 +8,14 @@ permissions:
   contents: read
 
 jobs:
-  one-call:
-    name: One call, ${{ matrix.browser }} on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+  main:
+    name: On it, in ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { browser: chromium, os: ubuntu-latest }
-          - { browser: firefox, os: ubuntu-latest }
-          - { browser: webkit, os: macos-latest }
-    defaults:
-      run:
-        working-directory: aiconnect
+        browser: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,12 +29,32 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
-      - run: npm ci --ignore-scripts
-      - run: npm run build
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: cp ../oncebound/proof/one-call.mjs .
-      - name: One call
+      - name: Build AI Connect
+        working-directory: aiconnect
         run: |
-          node --version
-          git log -1 --format='AI Connect at %h'
+          git log -1 --format='AI Connect at %h, %cI'
+          npm ci --ignore-scripts
+          npm run build
+          npm pack --workspace packages/core --workspace packages/elements --pack-destination "$RUNNER_TEMP"
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: One call
+        working-directory: aiconnect
+        run: |
+          cp ../oncebound/proof/one-call.mjs .
           node one-call.mjs ${{ matrix.browser }}
+      - name: Put it in the place of the published packages
+        working-directory: oncebound
+        run: |
+          npm ci --ignore-scripts
+          npm install --no-save --ignore-scripts "$RUNNER_TEMP"/*.tgz
+          npx playwright-core install --with-deps ${{ matrix.browser }}
+      - name: The proof
+        working-directory: oncebound
+        run: npm run proof -- ${{ matrix.browser }}
+      - name: The tests
+        working-directory: oncebound
+        run: npm run typecheck && npm test
+      - name: The simulator
+        if: matrix.browser == 'chromium'
+        working-directory: oncebound
+        run: npm run simulate -- --seeds 2000
