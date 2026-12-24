@@ -15,15 +15,27 @@ A shop writes an order, and its process stops before the answer leaves, as in an
 browser finds its connection dead and sends the same `POST` again, by itself. The page made one `fetch`, the visitor
 approved one card, and the shop has two orders.
 
+<img src="figures/film.gif" width="880" alt="The same order in two chats, and the first two answers are lost. With AI Connect alone: 1 approval, 3 orders, and the chat says Done. With Oncebound: 1 approval, 1 order.">
+
+The same order in both chats, filmed in Chrome 159, with the first two answers lost on their way. The chats, the browser, the
+shop and its orders are real. The model is a script, so both chats are told the same.
+
 [`proof/`](proof) does it for real: the published `<aiconnect-chat>`, an HTTP server, a SQLite database, and a script in the
-model's place that believes what its tools tell it. These are the numbers of the
-[CI](https://github.com/GeneralTradingSarl/oncebound/actions/workflows/ci.yml):
+model's place that believes what its tools tell it. This is what the shop had
+in [a run of the CI](https://github.com/GeneralTradingSarl/oncebound/actions/runs/51602162597), over HTTP/1.1:
+
+<img src="figures/browsers.svg" width="880" alt="One order in five browsers. Alone, AI Connect leaves two or three orders in the shop when answers are lost. With Oncebound there is one, for one approval.">
+
+<details>
+<summary>The same, in numbers</summary>
 
 | What is lost | Chrome 159, Edge 159, Chromium 161, Firefox 162 | WebKit 27.2 | All of them, with Oncebound |
 | --- | --- | --- | --- |
 | One answer | 1 approval, **2 orders**, "Done" | 2 approvals, **2 orders**, "Done" | 1 approval, 1 order, "Done" |
 | Two answers | 1 approval, **3 orders**, "Done" | 2 approvals, **2 orders**, "Your order was not placed" | 1 approval, 1 order, "Done" |
 | One, and a proxy answers 502 | 2 approvals, **2 orders**, "Done" | 2 approvals, **2 orders**, "Done" | 1 approval, 1 order, "Done" |
+
+</details>
 
 HTTP/1.1 and HTTP/2 give the same numbers, but for one: when two answers are lost over HTTP/2, Chrome, Edge and Chromium get
 as far as a second approval. The shop still has three orders.
@@ -82,6 +94,8 @@ Your other tools stay as they are, and so do the other clients of your server.
 3. When an answer is lost, the page asks what became of the key. If no call has used it, the question itself closes it, and a
    request that comes late is turned away. "It did not happen" is then a fact, and the action can be sent again.
 
+<img src="figures/wires.svg" width="880" alt="Three troubles with Oncebound. A request that comes twice finds its key, and gets the same receipt. When an answer is lost, the page asks what became of the key. A request that comes after the question finds its key closed, and is turned away.">
+
 The model never sees a key, and never has to guess. [The protocol](docs/protocol.md) says why each part is there, and what
 goes wrong when one is taken out.
 
@@ -102,6 +116,10 @@ one thing goes wrong with one request:
 | All four together | 428 | 8 | 8 |
 | **Oncebound** | **188** | **0** | **0** |
 
+Each lamp here is one of those worlds, in the row of what went wrong. One that ends with both is red.
+
+<img src="figures/troubles.svg" width="880" alt="What gets past each defence. Worlds that end wrong: approval card 144 of 188, one time token 144 of 188, one minute window 90 of 428, look first 48 of 188, all four 8 of 428, Oncebound 0 of 188.">
+
 With up to three things going wrong, Oncebound has 186,344 worlds, and none of them ends with a wrong order or a wrong word.
 
 What gets past all four is a request that is held on its way. The visitor reloads, the model lists the orders and finds none,
@@ -115,7 +133,7 @@ Node 22.18 or later, and nothing to configure:
 
 ```sh
 git clone https://github.com/GeneralTradingSarl/oncebound && cd oncebound && npm ci --ignore-scripts
-npm test                                            # 89 tests, and 14 more with POSTGRES_URL
+npm test                                            # 99 tests, and 14 more with POSTGRES_URL
 npm run proof -- chrome                             # or msedge, or any browser of Playwright's
 npm run simulate -- --seeds 0                       # the table above
 npm run simulate -- --only Oncebound --faults 2     # every world with up to two faults

@@ -1,0 +1,80 @@
+{
+  "run": "https://github.com/GeneralTradingSarl/oncebound/actions/runs/51602162597",
+  "browsers": {
+    "chrome": {
+      "version": "159.0.8154.59",
+      "HTTP/1.1": {
+        "none": {"aiconnect": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "one": {"aiconnect": {"approvals": 1, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "two": {"aiconnect": {"approvals": 1, "orders": 3, "said": "Done. Order #3 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "proxy": {"aiconnect": {"approvals": 2, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}}
+      },
+      "HTTP/2": {
+        "none": {"aiconnect": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "one": {"aiconnect": {"approvals": 1, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "two": {"aiconnect": {"approvals": 2, "orders": 3, "said": "Done. Order #3 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "proxy": {"aiconnect": {"approvals": 2, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}}
+      }
+    },
+    "msedge": {
+      "version": "159.0.4402.55",
+      "HTTP/1.1": {
+        "none": {"aiconnect": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "one": {"aiconnect": {"approvals": 1, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "two": {"aiconnect": {"approvals": 1, "orders": 3, "said": "Done. Order #3 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "proxy": {"aiconnect": {"approvals": 2, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}}
+      },
+      "HTTP/2": {
+        "none": {"aiconnect": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "one": {"aiconnect": {"approvals": 1, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "two": {"aiconnect": {"approvals": 2, "orders": 3, "said": "Done. Order #3 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "proxy": {"aiconnect": {"approvals": 2, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}}
+      }
+    },
+    "chromium": {
+      "version": "161.0.8219.4",
+      "HTTP/1.1": {
+        "none": {"aiconnect": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "one": {"aiconnect": {"approvals": 1, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "two": {"aiconnect": {"approvals": 1, "orders": 3, "said": "Done. Order #3 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "proxy": {"aiconnect": {"approvals": 2, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}}
+      },
+      "HTTP/2": {
+        "none": {"aiconnect": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "one": {"aiconnect": {"approvals": 1, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "two": {"aiconnect": {"approvals": 2, "orders": 3, "said": "Done. Order #3 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "proxy": {"aiconnect": {"approvals": 2, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}}
+      }
+    },
+    "firefox": {
+      "version": "162.0.1",
+      "HTTP/1.1": {
+        "none": {"aiconnect": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "one": {"aiconnect": {"approvals": 1, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "two": {"aiconnect": {"approvals": 1, "orders": 3, "said": "Done. Order #3 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "proxy": {"aiconnect": {"approvals": 2, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}}
+      },
+      "HTTP/2": {
+        "none": {"aiconnect": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "one": {"aiconnect": {"approvals": 1, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "two": {"aiconnect": {"approvals": 1, "orders": 3, "said": "Done. Order #3 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "proxy": {"aiconnect": {"approvals": 2, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}}
+      }
+    },
+    "webkit": {
+      "version": "27.2",
+      "HTTP/1.1": {
+        "none": {"aiconnect": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "one": {"aiconnect": {"approvals": 2, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "two": {"aiconnect": {"approvals": 2, "orders": 2, "said": "Your order was not placed. Load failed"}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "proxy": {"aiconnect": {"approvals": 2, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}}
+      },
+      "HTTP/2": {
+        "none": {"aiconnect": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "one": {"aiconnect": {"approvals": 2, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "two": {"aiconnect": {"approvals": 2, "orders": 2, "said": "Your order was not placed. Load failed"}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}},
+        "proxy": {"aiconnect": {"approvals": 2, "orders": 2, "said": "Done. Order #2 is placed: 1 x wool socks."}, "oncebound": {"approvals": 1, "orders": 1, "said": "Done. Order #1 is placed: 1 x wool socks."}}
+      }
+    }
+  }
+}
