@@ -25,6 +25,9 @@ model's place that believes what its tools tell it. These are the numbers of the
 | Two answers | 1 approval, **3 orders**, "Done" | 2 approvals, **2 orders**, "Your order was not placed" | 1 approval, 1 order, "Done" |
 | One, and a proxy answers 502 | 2 approvals, **2 orders**, "Done" | 2 approvals, **2 orders**, "Done" | 1 approval, 1 order, "Done" |
 
+HTTP/1.1 and HTTP/2 give the same numbers, but for one: when two answers are lost over HTTP/2, Chrome, Edge and Chromium get
+as far as a second approval. The shop still has three orders.
+
 Chromium [resends on any connection it had used before][chromium], whatever the method. Firefox
 [does too][firefox], under a comment that warns of "dire consequences including repeated purchases". HTTP
 [advises against it][rfc], and `fetch` has no option to turn it off. WebKit does not resend, and behind a proxy no browser
@@ -117,6 +120,9 @@ npm run proof -- chrome                             # or msedge, or any browser 
 npm run simulate -- --seeds 0                       # the table above
 npm run simulate -- --only Oncebound --faults 2     # every world with up to two faults
 ```
+
+The smallest case is one `callTool`, in [`proof/one-call.mjs`](proof/one-call.mjs). It runs on AI Connect's own main
+branch, where it is reported as [1324](https://github.com/tensorpass/aiconnect/issues/1324).
 
 ## What it does not do
 
