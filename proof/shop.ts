@@ -2,6 +2,7 @@
 // order is in the database, and the connection dies before the answer leaves. Behind a proxy, the connection to the
 // browser lives on, and the proxy answers in the shop's place.
 
+import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createSecureServer } from 'node:http2';
@@ -16,7 +17,7 @@ import { build } from 'esbuild';
 import { z } from 'zod';
 import { bindOnce } from '../src/server.ts';
 import { sqliteStore } from '../src/sqlite.ts';
-import { KEY_META } from '../src/wire.ts';
+import { CALL_KEY_META, KEY_META } from '../src/wire.ts';
 import { certificate } from './certificate.ts';
 
 // Six pictures, as a shop's page has: the browser opens a few connections for them, and keeps them for what comes next.
@@ -80,18 +81,26 @@ export interface ShopOptions {
 
 export async function openShop(http: Http, { page = PAGE, orderMs = 0, delivered }: ShopOptions = {}) {
   const db = new DatabaseSync(':memory:');
-  db.exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, item TEXT, qty INTEGER)');
+  db.exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, item TEXT, qty INTEGER, key TEXT UNIQUE)');
   const store = sqliteStore(db);
   const tool = { description: 'Places an order.', inputSchema: z.object({ item: z.string(), qty: z.number() }) };
-  const place = ({ item, qty }: { item: string; qty: number }) => {
-    const { lastInsertRowid } = db.prepare('INSERT INTO orders (item, qty) VALUES (?, ?)').run(item, qty);
-    return { content: [{ type: 'text' as const, text: `Order #${lastInsertRowid} is placed: ${qty} x ${item}.` }] };
+  const receipt = ({ item, qty }: { item: string; qty: number }, id: unknown) => (
+    { content: [{ type: 'text' as const, text: `Order #${id} is placed: ${qty} x ${item}.` }] });
+  const place = (order: { item: string; qty: number }) => (
+    receipt(order, db.prepare('INSERT INTO orders (item, qty) VALUES (?, ?)').run(order.item, order.qty).lastInsertRowid));
+  // The same without Oncebound, as AI Connect's README shows it since #1361: the key of the call is in a unique column, so a
+  // copy of it writes nothing, and gets the first one's order. The latest release, 0.1.27, gives its calls no key.
+  const placeByKey = (order: { item: string; qty: number }, { mcpReq }: { mcpReq: { _meta?: Record<string, unknown> } }) => {
+    const key = String(mcpReq._meta?.[CALL_KEY_META] ?? randomUUID());
+    db.prepare('INSERT INTO orders (item, qty, key) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING')
+      .run(order.item, order.qty, key);
+    return receipt(order, db.prepare('SELECT id FROM orders WHERE key = ?').get(key)!.id);
   };
-  // `/mcp` runs its orders once. `/mcp?plain` is the same shop without Oncebound.
+  // `/mcp` runs its orders once, and `/mcp?plain` is the shop without Oncebound.
   const mcp = createMcpHandler(({ requestInfo }) => {
     const server = new McpServer({ name: 'shop', version: '1.0.0' });
     if (new URL(requestInfo!.url).searchParams.has('plain')) {
-      server.registerTool('place_order', tool, place);
+      server.registerTool('place_order', tool, placeByKey);
     } else {
       bindOnce(server, store).registerTool('place_order', tool, place);
     }
@@ -108,7 +117,7 @@ export async function openShop(http: Http, { page = PAGE, orderMs = 0, delivered
   };
   let losses: Loss[] = [];
   const deliveries: Delivery[] = [];
-  const orders = () => db.prepare('SELECT * FROM orders').all() as unknown as Order[];
+  const orders = () => db.prepare('SELECT id, item, qty FROM orders').all() as unknown as Order[];
 
   const answer = async (request: IncomingMessage, response: ServerResponse) => {
     const url = new URL(request.url!, origin);
