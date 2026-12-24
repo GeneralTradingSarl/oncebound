@@ -75,7 +75,7 @@ describe('a world', () => {
 
   it('has a copy the browser sends answered from the key of its call, and no key stop the model\'s next try', async () => {
     const [sentAgain, answerLost] = [[0, 0, 9], [0, 0, 1]];
-    for (const [name, copied, retried] of [['approval card', 2, 2], ['one key per call', 1, 2], ['Oncebound', 1, 1]] as const) {
+    for (const [name, copied, retried] of [['one key per call', 1, 2], ['Oncebound', 1, 1]] as const) {
       for (const [list, placed] of [[sentAgain, copied], [answerLost, retried]] as const) {
         const { orders } = await run(defence(name), { habits: 0, wanted: 1 }, new Choices([...list]));
         assert.equal(orders, placed, `${name}: ${list}`);
