@@ -67,6 +67,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
+      - name: The numbers of the README
+        run: node --no-warnings sim/troubles.ts --json | diff figures/troubles.json -
       - name: Every defence, in every world with one fault and in 2,000 others
         run: npm run simulate -- --seeds 2000
       - name: Oncebound, in every world with up to two faults
