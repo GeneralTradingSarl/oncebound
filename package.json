@@ -1,0 +1,70 @@
+{
+  "name": "oncebound",
+  "version": "0.1.0",
+  "description": "Makes the actions a visitor approves in an AI Connect chat run once, and finds out what became of them when an answer is lost.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "idempotency",
+    "exactly-once",
+    "ai-connect",
+    "agents",
+    "tool-calls"
+  ],
+  "homepage": "https://generaltradingsarl.github.io/oncebound/",
+  "bugs": "https://github.com/GeneralTradingSarl/oncebound/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GeneralTradingSarl/oncebound.git"
+  },
+  "license": "Apache-2.0",
+  "author": "Ismael LADJOHOUNLOU",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.js",
+    "./server": "./dist/server.js",
+    "./sqlite": "./dist/sqlite.js",
+    "./postgres": "./dist/postgres.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p .",
+    "test": "node --no-warnings --test \"test/*.test.ts\"",
+    "simulate": "node --no-warnings sim/measure.ts",
+    "proof": "node --no-warnings proof/proof.ts",
+    "demo": "node --no-warnings demo/build.ts",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "@tensorpass/aiconnect": "^0.1.27",
+    "zod": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@tensorpass/aiconnect": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@fontsource/b612": "5.3.1",
+    "@fontsource/b612-mono": "5.3.1",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@modelcontextprotocol/server": "2.6.0",
+    "@noble/hashes": "2.5.1",
+    "@tensorpass/aiconnect": "0.1.27",
+    "@tensorpass/aiconnect-elements": "0.1.27",
+    "@types/node": "22.20.8",
+    "@types/pg": "8.23.1",
+    "esbuild": "0.28.2",
+    "pg": "8.23.1",
+    "playwright-core": "1.66.1",
+    "typescript": "7.1.2",
+    "zod": "4.6.7"
+  }
+}
