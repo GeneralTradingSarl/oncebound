@@ -84,7 +84,8 @@ jobs:
         include:
           - { browser: chromium, os: ubuntu-latest }
           - { browser: firefox, os: ubuntu-latest }
-          - { browser: webkit, os: macos-latest }
+          # The same numbers as on a Mac, where `mac.yml` runs it when asked to.
+          - { browser: webkit, os: ubuntu-latest }
           - { browser: chrome, os: windows-latest }
           - { browser: msedge, os: windows-latest }
     steps:
