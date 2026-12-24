@@ -39,7 +39,7 @@ const server = createServer({ keepAliveTimeout: 60_000 }, async (request, respon
 await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
 
 const [name = 'chromium'] = process.argv.slice(2);
-const browser = await playwright[name].launch({ executablePath: process.env.BROWSER_PATH });
+const browser = await playwright[name].launch();
 const page = await browser.newPage();
 await page.goto(`http://127.0.0.1:${server.address().port}`);
 const said = await page.evaluate(async () => {

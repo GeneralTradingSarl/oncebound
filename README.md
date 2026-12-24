@@ -27,8 +27,8 @@ model's place that believes what its tools tell it. These are the numbers of the
 
 Chromium [resends on any connection it had used before][chromium], whatever the method. Firefox
 [does too][firefox], under a comment that warns of "dire consequences including repeated purchases". HTTP
-[advises against it][rfc], and no page can turn it off. WebKit does not resend, and behind a proxy no browser needs to: there
-the model reads an error, tries again, and asks the visitor to approve an order the shop already has.
+[advises against it][rfc], and `fetch` has no option to turn it off. WebKit does not resend, and behind a proxy no browser
+needs to: there the model reads an error, tries again, and asks the visitor to approve an order the shop already has.
 
 [chromium]: https://github.com/chromium/chromium/blob/2920ef6141939c7db0ad5af64e765e3c4602166a/net/http/http_network_transaction.cc#L2503-L2510
 [firefox]: https://github.com/mozilla-firefox/firefox/blob/dda4d5c3661e65d2cf7f4fe65c3fc8b7b7c202df/netwerk/protocol/http/nsHttpTransaction.cpp#L1701-L1713
