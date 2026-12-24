@@ -75,6 +75,11 @@ about the sound version would mean nothing.
 | Rule 3: the order and its entry are written in two transactions | 12 |
 | Rule 4: a key no call has used is said to be closed, and stays open | 24 |
 
+<picture>
+  <source media="(max-width: 600px)" srcset="../figures/sabotaged-narrow.svg">
+  <img src="../figures/sabotaged.svg" width="880" alt="What gets past Oncebound, one rule short. Worlds that end wrong: Oncebound 0 of 236, forgets on reload 12 of 236, keeps the entry apart 12 of 236, closes nothing 24 of 236.">
+</picture>
+
 Without rule 1 there is no key, which is AI Connect alone. Without rule 5 the page sends a second key while the first one
 may still arrive, which is the case rule 4 exists for.
 
@@ -119,8 +124,8 @@ the last line of its story.
   shop's process before its commit, or followed by 50 seconds in which nothing gets through.
 - **The visitor** can reload the page or press Stop while a call is on its way, or while the chat answers, and asks again
   when it has no answer.
-- **The model** reads the whole conversation, and believes what its tools say. It comes in four kinds: one that tries again
-  by itself or one that waits to be asked, each wording its next try the same or differently.
+- **The model** believes what its tools say, and tells the visitor of a result it had no time to tell of. It comes in four
+  kinds: one that tries again by itself or one that waits to be asked, each wording its next try the same or differently.
 
 A world goes wrong when the shop holds an order nobody asked for, when the visitor is told an order failed and the shop
 has it, when they are told of an order the shop does not have, when an order they want is never placed once the network

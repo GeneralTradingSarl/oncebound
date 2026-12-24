@@ -1,6 +1,6 @@
 name: As the network gets worse
 
-# Every defence in the same 20,000 worlds, at twelve rates of trouble: the curve of the README. It runs when asked to.
+# Every defence in 20,000 worlds at each of twelve rates of trouble: the curve of the README. It runs when asked to.
 on:
   workflow_dispatch:
 

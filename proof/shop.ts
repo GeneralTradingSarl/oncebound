@@ -64,7 +64,21 @@ export interface Order {
   qty: number;
 }
 
-export async function openShop(http: Http) {
+// An order that reached the shop: the key it came with, the order it made if it made one, and what became of the answer.
+export interface Delivery {
+  key: string;
+  order?: number;
+  loss?: Loss;
+}
+
+export interface ShopOptions {
+  // The page the shop shows, how long it takes to write an order, and who hears of each delivery.
+  page?: string;
+  orderMs?: number;
+  delivered?: (delivery: Delivery) => void;
+}
+
+export async function openShop(http: Http, { page = PAGE, orderMs = 0, delivered }: ShopOptions = {}) {
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, item TEXT, qty INTEGER)');
   const store = sqliteStore(db);
@@ -85,7 +99,7 @@ export async function openShop(http: Http) {
   });
 
   const files: Record<string, [string, string | Uint8Array]> = {
-    '/': ['text/html', PAGE],
+    '/': ['text/html', page],
     '/socks.svg': ['image/svg+xml', PICTURE],
     '/page.js': ['text/javascript', (await build({ entryPoints: [here('page.ts')], bundle: true, format: 'iife', write: false,
       logLevel: 'error' })).outputFiles[0]!.contents],
@@ -93,7 +107,8 @@ export async function openShop(http: Http) {
       await readFile(here('../node_modules/@tensorpass/aiconnect-elements/dist/aiconnect-elements.js'))],
   };
   let losses: Loss[] = [];
-  const deliveries: string[] = [];
+  const deliveries: Delivery[] = [];
+  const orders = () => db.prepare('SELECT * FROM orders').all() as unknown as Order[];
 
   const answer = async (request: IncomingMessage, response: ServerResponse) => {
     const url = new URL(request.url!, origin);
@@ -107,12 +122,17 @@ export async function openShop(http: Http) {
     const call = request.method === 'POST' ? JSON.parse(String(body)) : {};
     const ordering = call.method === 'tools/call' && call.params.name === 'place_order';
     const headers = Object.entries(request.headers as Record<string, string>).filter(([name]) => !name.startsWith(':'));
+    await setTimeout(ordering ? orderMs : 0);
+    const before = orders().length;
     const reply = await mcp.fetch(new Request(url, { method: request.method, headers,
       ...(body.length > 0 && { body: new Uint8Array(body) }) }));
     const said = Buffer.from(await reply.arrayBuffer());
     if (ordering) {
-      deliveries.push(String(call.params._meta?.[KEY_META] ?? 'no key'));
-      const loss = losses.shift();
+      const [loss, made] = [losses.shift(), orders()];
+      const delivery = { key: String(call.params._meta?.[KEY_META] ?? 'no key'), loss,
+        ...(made.length > before && { order: made.at(-1)!.id }) };
+      deliveries.push(delivery);
+      delivered?.(delivery);
       if (loss === 'connection') {
         hangUp(request);
         return;
@@ -134,7 +154,7 @@ export async function openShop(http: Http) {
   return {
     origin,
     deliveries,
-    orders: () => db.prepare('SELECT * FROM orders').all() as unknown as Order[],
+    orders,
     // Starts again with no order, and with the answers of the next orders to lose.
     reset(next: Loss[]) {
       db.exec('DELETE FROM orders; DELETE FROM once_calls');

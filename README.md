@@ -15,7 +15,10 @@ A shop writes an order, and its process stops before the answer leaves, as in an
 browser finds its connection dead and sends the same `POST` again, by itself. The page made one `fetch`, the visitor
 approved one card, and the shop has two orders.
 
-<img src="figures/film.gif" width="880" alt="The same order in two chats, and the first two answers are lost. With AI Connect alone: 1 approval, 3 orders, and the chat says Done. With Oncebound: 1 approval, 1 order.">
+<picture>
+  <source media="(max-width: 600px)" srcset="figures/film-narrow.gif">
+  <img src="figures/film.gif" width="880" alt="The same order in two chats, and the first two answers are lost. With AI Connect alone: 1 approval, 3 orders, and the chat says Done. With Oncebound: 1 approval, 1 order.">
+</picture>
 
 The same order in both chats, filmed in Chrome 159, with the first two answers lost on their way. The chats, the browser, the
 shop and its orders are real. The model is a script, so both chats are told the same.
@@ -24,7 +27,10 @@ shop and its orders are real. The model is a script, so both chats are told the 
 model's place that believes what its tools tell it. This is what the shop had
 in [a run of the CI](https://github.com/GeneralTradingSarl/oncebound/actions/runs/51602162597), over HTTP/1.1:
 
-<img src="figures/browsers.svg" width="880" alt="One order in five browsers. Alone, AI Connect leaves two or three orders in the shop when answers are lost. With Oncebound there is one, for one approval.">
+<picture>
+  <source media="(max-width: 600px)" srcset="figures/browsers-narrow.svg">
+  <img src="figures/browsers.svg" width="880" alt="One order in five browsers. Alone, AI Connect leaves two or three orders in the shop when answers are lost. With Oncebound there is one, for one approval.">
+</picture>
 
 <details>
 <summary>The same, in numbers</summary>
@@ -94,7 +100,10 @@ Your other tools stay as they are, and so do the other clients of your server.
 3. When an answer is lost, the page asks what became of the key. If no call has used it, the question itself closes it, and a
    request that comes late is turned away. "It did not happen" is then a fact, and the action can be sent again.
 
-<img src="figures/wires.svg" width="880" alt="Three troubles with Oncebound. A request that comes twice finds its key, and gets the same receipt. When an answer is lost, the page asks what became of the key. A request that comes after the question finds its key closed, and is turned away.">
+<picture>
+  <source media="(max-width: 600px)" srcset="figures/wires-narrow.svg">
+  <img src="figures/wires.svg" width="880" alt="Three troubles with Oncebound. A request that comes twice finds its key, and gets the same receipt. When an answer is lost, the page asks what became of the key. A request that comes after the question finds its key closed, and is turned away.">
+</picture>
 
 The model never sees a key, and never has to guess. [The protocol](docs/protocol.md) says why each part is there, and what
 goes wrong when one is taken out.
@@ -105,7 +114,7 @@ AI Connect [says plainly](https://github.com/tensorpass/aiconnect#actions-that-m
 an action runs once. It advises an approval card, a one time token and a short window without repeats, and its pull request
 [952](https://github.com/tensorpass/aiconnect/pull/952) makes a lost answer read as unknown, so the model looks before it
 orders again. All of it helps. [`sim/`](sim) runs the published packages on a clock of its own and lives every world in which
-one thing goes wrong with one request:
+one thing goes wrong:
 
 | Defence | Worlds | An order nobody asked for | Told it failed, and the shop has it |
 | --- | --- | --- | --- |
@@ -118,9 +127,22 @@ one thing goes wrong with one request:
 
 Each lamp here is one of those worlds, in the row of what went wrong. One that ends with both is red.
 
-<img src="figures/troubles.svg" width="880" alt="What gets past each defence. Worlds that end wrong: approval card 144 of 236, one time token 144 of 236, one minute window 90 of 540, look first 48 of 236, all four 8 of 540, Oncebound 0 of 236.">
+<picture>
+  <source media="(max-width: 600px)" srcset="figures/troubles-narrow.svg">
+  <img src="figures/troubles.svg" width="880" alt="What gets past each defence. Worlds that end wrong: approval card 144 of 236, one time token 144 of 236, one minute window 90 of 540, look first 48 of 236, all four 8 of 540, Oncebound 0 of 236.">
+</picture>
 
-With up to three things going wrong, Oncebound has 253,156 worlds, and none of them ends with a wrong order or a wrong word.
+What each of them lets through as things go wrong more often:
+
+<picture>
+  <source media="(max-width: 600px)" srcset="figures/rates-narrow.svg">
+  <img src="figures/rates.svg" width="880" alt="Worlds that end wrong as trouble gets more frequent. When it strikes every other time, approval card 64.9%, one time token 64.9%, one minute window 57.1%, look first 7.2%, all four together 1.5%, oncebound 0.0%.">
+</picture>
+
+Each point is 20,000 worlds, in [a run on GitHub](https://github.com/GeneralTradingSarl/oncebound/actions/runs/51646512873), and
+Oncebound is the line at zero. It has 253,156 worlds with up to three things going wrong, and
+[every one of them](https://github.com/GeneralTradingSarl/oncebound/actions/runs/51646518843) ends with the orders the visitor
+wanted and the truth about them.
 
 What gets past all four is a request that is held on its way. The visitor reloads, the model lists the orders and finds none,
 so it orders again, and then the first request arrives. No amount of looking finds a request that is still travelling, which
@@ -133,10 +155,11 @@ Node 22.18 or later, and nothing to configure:
 
 ```sh
 git clone https://github.com/GeneralTradingSarl/oncebound && cd oncebound && npm ci --ignore-scripts
-npm test                                            # 101 tests, and 14 more with POSTGRES_URL
+npm test                                            # 103 tests, and 14 more with POSTGRES_URL
 npm run proof -- chrome                             # or msedge, or any browser of Playwright's
 npm run simulate -- --seeds 0                       # the table above
 npm run simulate -- --only Oncebound --faults 2     # every world with up to two faults
+npm run figures                                     # the figures of this page, from the numbers beside them
 ```
 
 The smallest case is one `callTool`, in [`proof/one-call.mjs`](proof/one-call.mjs). It runs on AI Connect's own main
