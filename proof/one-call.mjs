@@ -3,6 +3,8 @@
 // From the root of AI Connect's repository, after `npm ci`, `npm run build` and `npx playwright install`:
 //
 //   node one-call.mjs chromium|firefox|webkit
+//
+// Since AI Connect's pull request #1361, the two requests carry the same key in their `_meta`. This server doesn't read it.
 
 import { createServer } from 'node:http';
 import playwright from '@playwright/test';

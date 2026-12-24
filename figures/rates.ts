@@ -13,9 +13,10 @@ const LINES: { says: string; defence: string }[] = [
   { says: 'Approval card', defence: 'approval card' },
   { says: 'One time token', defence: 'one time token' },
   { says: 'One minute window', defence: 'one minute window' },
+  { says: 'One key per call', defence: 'one key per call' },
   { says: 'Look first', defence: 'look first' },
-  { says: 'All four together', defence: 'all four' },
-  { says: 'All four, no look', defence: 'all four, no look' },
+  { says: 'All five together', defence: 'all five' },
+  { says: 'All five, no look', defence: 'all five, no look' },
   { says: 'Oncebound', defence: 'Oncebound' },
 ];
 const LEFT = 28;
@@ -62,16 +63,16 @@ export function drawRates({ worlds, rates }: Rates, narrow: boolean): string {
   const pointsOf = (defence: string) => [{ rate: 0, wrong: 0 },
     ...steps.map(({ rate, wrong }) => ({ rate, wrong: 100 * wrong[defence]! / worlds }))]
     .map(({ rate, wrong }) => `${x(rate).toFixed(1)} ${y(wrong).toFixed(1)}`);
-  // The same four pieces of advice, between a model that always looks and one that never does.
-  sheet.add(`<path d="M${[...pointsOf('all four, no look'), ...pointsOf('all four').reverse()].join('L')}z" fill="${
+  // The same five pieces of advice, between a model that always looks and one that never does.
+  sheet.add(`<path d="M${[...pointsOf('all five, no look'), ...pointsOf('all five').reverse()].join('L')}z" fill="${
     INK.amber}" opacity="0.16"/>`);
   if (!narrow) {
-    sheet.write('What the four give depends on the model', x(0.35), y(13.5), { size: 13, fill: INK.soft, anchor: 'middle' });
+    sheet.write('What the five give depends on the model', x(0.35), y(13.5), { size: 13, fill: INK.soft, anchor: 'middle' });
   }
   for (const [index, { says, defence, share }] of ends.entries()) {
     const at = names[index]!;
     const mine = defence === 'Oncebound';
-    const together = defence.startsWith('all four');
+    const together = defence.startsWith('all five');
     const ink = mine ? INK.asking : together ? INK.amber : INK.text;
     sheet.add(`<path d="M${pointsOf(defence).join('L')}" fill="none" stroke="${ink}" stroke-width="${mine ? 3.5 : 2}" stroke-linejoin="round"${
       mine || together ? '' : ' opacity="0.8"'}/>`, `<circle cx="${right}" cy="${y(share).toFixed(1)}" r="4" fill="${ink}"/>`);

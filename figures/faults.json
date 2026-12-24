@@ -1,13 +1,14 @@
 {
-  "run": "https://github.com/GeneralTradingSarl/oncebound/actions/runs/51656252716",
+  "run": "https://github.com/GeneralTradingSarl/oncebound/actions/runs/51661548560",
   "two": {
     "approval card": [5874, 5034, 2456, 5034],
     "one time token": [6090, 5250, 2800, 5250],
     "one minute window": [26984, 7702, 8116, 9586],
+    "one key per call": [5874, 4878, 2454, 4878],
     "look first": [7032, 1692, 108, 1732],
-    "all four": [71208, 44, 260, 304],
-    "all four, no look": [26984, 7702, 4024, 7702],
-    "all four, short token": [71208, 0, 96, 96],
+    "all five": [71016, 44, 260, 304],
+    "all five, no look": [26908, 7226, 3528, 7226],
+    "all five, short token": [71016, 0, 96, 96],
     "Oncebound": [7804, 0, 0, 0],
     "Oncebound, no look": [7548, 0, 0, 0]
   },

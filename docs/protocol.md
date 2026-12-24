@@ -80,8 +80,9 @@ about the sound version would mean nothing.
   <img src="../figures/sabotaged.svg" width="880" alt="What gets past Oncebound, one rule short. Worlds that end wrong: Oncebound 0 of 236; forgets on reload 12 of 236; keeps the entry apart 12 of 236; closes nothing 24 of 236.">
 </picture>
 
-Without rule 1 there is no key, which is AI Connect alone. Without rule 5 the page sends a second key while the first one
-may still arrive, which is the case rule 4 exists for.
+Without rule 1 there is no key, which is AI Connect 0.1.27 alone. Its next release draws one for each call, and the page does
+not keep it: a copy the browser sends gets the first one's answer, and nobody can ask when no answer comes. Without rule 5
+the page sends a second key while the first one may still arrive, which is the case rule 4 exists for.
 
 No rule is the model's to keep. One that never calls `check_last_actions` ends all of these worlds just as well: it reads
 what became of its earlier call in the place of the next one.
@@ -111,8 +112,11 @@ leaseMs)` changes that.
   the guarded tools, which is how the page learns which calls need a key.
 - The page takes `once_settle` out of the catalog the model reads, and puts `check_last_actions` in, which asks the site
   about the last calls of the tab.
-- An MCP client that sends no key is served as before. Its call runs under a key nobody else knows, so two of its calls
-  are two actions.
+- A call that has no such key runs under the one AI Connect gives it, `app.tensorpass/idempotencyKey`, since its pull request
+  [1361](https://github.com/tensorpass/aiconnect/pull/1361). Every copy of the call then gets the same answer, on a page
+  without Oncebound too. No release has it yet.
+- An MCP client that sends no key at all is served as before. Its call runs under a key nobody else knows, so two of its
+  calls are two actions.
 - An approval token of AI Connect travels beside the key, in the place AI Connect gives it.
 
 ## What the simulator covers
@@ -130,8 +134,10 @@ the last line of its story.
 - **The model** believes what its tools say, and tells the visitor of a result it had no time to tell of. Where the shop
   lists its orders, it reads the list before it orders again, each time an earlier order is in doubt. It comes in four
   kinds: one that tries again by itself or one that waits to be asked, each wording its next try the same or differently.
-- **AI Connect** is its latest release, 0.1.27. The defences that count on a lost answer reading as unknown have
-  [952](https://github.com/tensorpass/aiconnect/pull/952) added as it was merged, since no release has it yet.
+- **AI Connect** is its latest release, 0.1.27. Two pull requests merged on 24 December 2026 are in no release yet:
+  [952](https://github.com/tensorpass/aiconnect/pull/952), by which a lost answer reads as unknown, and
+  [1361](https://github.com/tensorpass/aiconnect/pull/1361), by which each call carries a key. The defences that count on them
+  have them added, as they were merged.
 
 A world goes wrong when the shop holds an order nobody asked for, when the visitor is told an order failed and the shop
 has it, when they are told of an order the shop does not have, when an order they want is never placed once the network

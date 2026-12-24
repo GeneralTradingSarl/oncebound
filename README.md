@@ -4,8 +4,8 @@
 
 [![CI](https://github.com/GeneralTradingSarl/oncebound/actions/workflows/ci.yml/badge.svg)](https://github.com/GeneralTradingSarl/oncebound/actions/workflows/ci.yml)
 
-One click on Approve in an [AI Connect](https://github.com/tensorpass/aiconnect) chat can place three orders, and the chat
-says "Done". Oncebound makes an approved action run once, and finds out what became of it when its answer is lost.
+One click on Approve in an [AI Connect](https://github.com/tensorpass/aiconnect) 0.1.27 chat can place three orders, and the
+chat says "Done". Oncebound makes an approved action run once, and finds out what became of it when its answer is lost.
 
 **[Watch both, side by side](https://generaltradingsarl.github.io/oncebound/)**, in AI Connect's own chat.
 
@@ -51,14 +51,23 @@ Chromium [resends on any connection it had used before][chromium], whatever the 
 [advises against it][rfc], and `fetch` has no option to turn it off. WebKit does not resend, and behind a proxy no browser
 needs to: there the model reads an error, tries again, and asks the visitor to approve an order the shop already has.
 
+That is the latest release, 0.1.27. AI Connect's main moved on 24 December. With
+[1361](https://github.com/tensorpass/aiconnect/pull/1361), each call carries a key, and a shop that keeps it in a unique column
+gives every copy the browser sends the first one's order. With [952](https://github.com/tensorpass/aiconnect/pull/952), an
+answer that never comes reads as unknown. [There, and with such a shop][main], Chromium, Firefox and WebKit leave one order for
+one approval in all of these cases. What is left is the not knowing. Behind the proxy, in WebKit each time an answer is lost,
+and in Chromium when two are lost over HTTP/2, the chat says "I don't know yet whether your order went through", and it is for
+the model to look before it orders again. With Oncebound the page asks the shop, and the chat says "Done".
+
 [chromium]: https://github.com/chromium/chromium/blob/2920ef6141939c7db0ad5af64e765e3c4602166a/net/http/http_network_transaction.cc#L2503-L2510
 [firefox]: https://github.com/mozilla-firefox/firefox/blob/dda4d5c3661e65d2cf7f4fe65c3fc8b7b7c202df/netwerk/protocol/http/nsHttpTransaction.cpp#L1701-L1713
 [rfc]: https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2-5
+[main]: https://github.com/GeneralTradingSarl/oncebound/actions/runs/51664064332
 
 ## Use it
 
 ```sh
-npm install https://github.com/GeneralTradingSarl/oncebound/releases/download/v0.1.1/oncebound-0.1.1.tgz
+npm install https://github.com/GeneralTradingSarl/oncebound/releases/download/v0.1.2/oncebound-0.1.2.tgz
 ```
 
 On the page, `OnceToolSource` takes the place of `McpToolSource`, with the same arguments. In React, it is the `tools` of a
@@ -92,6 +101,9 @@ once.registerTool('place_order', config, async ({ sku, qty }, { tx }) => {
 [`outside`](docs/protocol.md#an-action-at-another-service). `bindOnce(server, store, { owner })` ties each key to a visitor.
 Your other tools stay as they are, and so do the other clients of your server.
 
+The server's half also helps a page that has nothing of Oncebound. It takes the key AI Connect gives each call from its next
+release on, so the copies a browser sends get the first one's receipt. Asking what became of a call takes both halves.
+
 ## How it works
 
 1. The page draws a key for each call the visitor approved, and writes it in the tab before the call leaves.
@@ -111,9 +123,10 @@ goes wrong when one is taken out.
 ## What the usual advice lets through
 
 AI Connect [says plainly](https://github.com/tensorpass/aiconnect#actions-that-must-run-once) that a chat can't guarantee that
-an action runs once. It advises an approval card, a one time token and a short window without repeats. And since
-[952](https://github.com/tensorpass/aiconnect/pull/952), merged on 24 December, a lost answer reads as unknown, so that the
-model looks before it orders again.
+an action runs once. Its README advises an approval card, a one time token and a short window without repeats. Since
+24 December it adds two more: a [key](https://github.com/tensorpass/aiconnect/pull/1361) for each call, which the shop keeps in
+a unique column, and a lost answer that [reads as unknown](https://github.com/tensorpass/aiconnect/pull/952), so that the model
+looks before it orders again.
 
 [`sim/`](sim) runs the published packages on a clock of its own, and lives every world in which one or two things go wrong.
 These end with an order nobody asked for, or with a visitor told that an order failed when the shop has it, or soon will:
@@ -123,43 +136,45 @@ These end with an order nobody asked for, or with a visitor told that an order f
 | Approval card | 144 of 236 | 5,034 of 5,874 |
 | One time token | 144 of 236 | 5,250 of 6,090 |
 | No repeat within a minute | 90 of 540 | 9,586 of 26,984 |
+| A key for each call | 132 of 236 | 4,878 of 5,874 |
 | Lost reads as unknown, and the model looks first | 48 of 236 | 1,732 of 7,032 |
-| All four together | **0 of 796** | 304 of 71,208 |
-| All four, and the model forgets to look | 66 of 540 | 7,702 of 26,984 |
+| All five together | **0 of 796** | 304 of 71,016 |
+| All five, and the model forgets to look | 62 of 540 | 7,226 of 26,908 |
 | **Oncebound** | **0 of 236** | **0 of 7,804** |
 | **Oncebound, and the model forgets to look** | **0 of 236** | **0 of 7,548** |
 
-All four together are good advice: no single trouble gets past them. But the last one is the model's to keep, every time, and
-once it forgets, the other three are not enough. Oncebound asks nothing of the model. The page settles a lost call before it
-lets another one leave.
+All five together are good advice: no single trouble gets past them. The key stops what the browser repeats. It can't stop
+what the model repeats, since a new try is a new call with a new key. That is left to the model, which has to look, every time.
+Once it forgets, the other four are not enough. Oncebound asks nothing of the model: the page settles a lost call before it lets
+another one leave.
 
 Each lamp here is a world with one thing gone wrong. One that ends with both is red.
 
 <picture>
   <source media="(max-width: 600px)" srcset="figures/troubles-narrow.svg">
-  <img src="figures/troubles.svg" width="880" alt="What gets past each defence. Worlds that end wrong: approval card 144 of 236; one time token 144 of 236; one minute window 90 of 540; look first 48 of 236; all four 0 of 796; all four, no look 66 of 540; Oncebound 0 of 236.">
+  <img src="figures/troubles.svg" width="880" alt="What gets past each defence. Worlds that end wrong: approval card 144 of 236; one time token 144 of 236; one minute window 90 of 540; one key per call 132 of 236; look first 48 of 236; all five 0 of 796; all five, no look 62 of 540; Oncebound 0 of 236.">
 </picture>
 
 The same defences, as things go wrong more often:
 
 <picture>
   <source media="(max-width: 600px)" srcset="figures/rates-narrow.svg">
-  <img src="figures/rates.svg" width="880" alt="Worlds that end wrong as trouble gets more frequent. When it strikes every other time: Approval card 64.9%; One time token 64.9%; One minute window 57.1%; All four, no look 56.9%; Look first 4.2%; All four together 0.1%; Oncebound 0.0%.">
+  <img src="figures/rates.svg" width="880" alt="Worlds that end wrong as trouble gets more frequent. When it strikes every other time: Approval card 64.9%; One time token 64.9%; One key per call 63.4%; One minute window 57.1%; All five, no look 56.1%; Look first 4.2%; All five together 0.1%; Oncebound 0.0%.">
 </picture>
 
-Each point is 20,000 worlds, in [a run on GitHub](https://github.com/GeneralTradingSarl/oncebound/actions/runs/51656246844). The
-band is what the same four pieces of advice give, from a model that always looks to one that never does. Oncebound is the
+Each point is 20,000 worlds, in [a run on GitHub](https://github.com/GeneralTradingSarl/oncebound/actions/runs/51661554035). The
+band is what the same five pieces of advice give, from a model that always looks to one that never does. Oncebound is the
 line at zero with either. [Every world][every] with up to three things going wrong, 253,036 of them with the first model
 and 231,832 with the second, ends with the orders the visitor wanted and the truth about them.
 
-[every]: https://github.com/GeneralTradingSarl/oncebound/actions/runs/51656252716
+[every]: https://github.com/GeneralTradingSarl/oncebound/actions/runs/51661548560
 
-What gets past all four with a careful model is a request that is held on its way. The visitor reloads, the model lists the
+What gets past all five with a careful model is a request that is held on its way. The visitor reloads, the model lists the
 orders and finds none, so it orders again. The first request arrives once the minute is over, with a token that lives five.
-`node sim/replay.ts 'all four' 0 1 0,0,8,1` tells that story, and the
+`node sim/replay.ts 'all five' 0 1 0,0,8,1` tells that story, and the
 [page](https://generaltradingsarl.github.io/oncebound/#worlds) lives hundreds of others in your browser.
 
-A token that dies with the window turns that request away. In 96 of 71,208 worlds, the visitor still hears that an order
+A token that dies with the window turns that request away. In 96 of 71,016 worlds, the visitor still hears that an order
 failed while it is on its way: no amount of looking finds a request that is still travelling, and until its token dies,
 nobody can tell. The question closes the key at once, which is why Oncebound asks.
 
@@ -169,15 +184,16 @@ Node 22.18 or later, and nothing to configure:
 
 ```sh
 git clone https://github.com/GeneralTradingSarl/oncebound && cd oncebound && npm ci --ignore-scripts
-npm test                                            # 108 tests, and 14 more with POSTGRES_URL
+npm test                                            # 116 tests, and 16 more with POSTGRES_URL
 npm run proof -- chrome                             # or msedge, or any browser of Playwright's
 npm run simulate -- --seeds 0                       # the table above, its first column
 npm run simulate -- --only Oncebound --faults 2     # its second column, for the defence you name
 npm run figures                                     # the figures of this page, from the numbers beside them
 ```
 
-The smallest case is one `callTool`, in [`proof/one-call.mjs`](proof/one-call.mjs). It runs on AI Connect's own main
-branch, where it is reported as [1324](https://github.com/tensorpass/aiconnect/issues/1324).
+The smallest case is one `callTool`, in [`proof/one-call.mjs`](proof/one-call.mjs). It runs on AI Connect's own repository, where
+it is reported as [1324](https://github.com/tensorpass/aiconnect/issues/1324). Since 1361, the two requests it shows carry the
+same key.
 
 ## What it does not do
 

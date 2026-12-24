@@ -27,7 +27,7 @@ const ROWS: [group: string, troubles: Record<string, string>][] = [
     'place_order arrives, but a proxy answers 502 in the site\'s place': 'A proxy answers 502',
     'place_order arrives, but its answer is cut in half': 'The answer is cut in half',
     'place_order arrives, and the site\'s process dies in the middle of it': 'The shop\'s process dies',
-    'place_order arrives, then the site is out of reach for 50 seconds': 'Nothing gets through for 50 seconds',
+    'place_order arrives, then the site is out of reach for 50 seconds': 'Nothing gets through for 50 s',
     'meanwhile, the visitor reloads the page': 'The visitor reloads the page',
     'meanwhile, the visitor presses Stop': 'The visitor presses Stop',
   }],
@@ -63,9 +63,12 @@ export interface Column {
   head: [string, string];
 }
 
-// On a phone, the name of a trouble has a line of its own above its lamps, which stand closer.
-const WIDE = { left: 28, labels: 258, perLine: 12, pitch: 6.2, lamp: 0.94, small: 12.5, head: 13, above: 0 };
-const NARROW = { left: 18, labels: 0, perLine: 8, pitch: 5.4, lamp: 0.82, small: 10.5, head: 9.6, above: 16 };
+// On a phone, the name of a trouble has a line of its own above its lamps.
+const WIDE = { left: 28, labels: 226, right: 20, perLine: 12, small: 11.6, head: 12, above: 0 };
+const NARROW = { left: 18, labels: 0, right: 10, perLine: 8, small: 10.5, head: 9.6, above: 16 };
+// How far apart the lamps of a column are at most, and the room between two columns.
+const PITCH = 6.2;
+const GAP = 9;
 
 export function drawTroubles(measured: Troubles, columns: Column[], title: string, narrow: boolean): string {
   const data = byTrouble(measured);
@@ -74,9 +77,11 @@ export function drawTroubles(measured: Troubles, columns: Column[], title: strin
   if (missing.length > 0) {
     throw new Error(`The figure has no row for: ${missing.join('; ')}`);
   }
-  const { left, labels, perLine, pitch, lamp, small, head: headSize, above } = narrow ? NARROW : WIDE;
+  const { left, labels, right, perLine, small, head: headSize, above } = narrow ? NARROW : WIDE;
   const sheet = new Sheet(narrow ? 400 : 880);
-  const wide = (sheet.width - left - labels - (narrow ? 10 : 20)) / columns.length;
+  const wide = (sheet.width - left - labels - right) / columns.length;
+  const pitch = Math.min(PITCH, (wide - GAP) / perLine);
+  const lamp = 0.152 * pitch;
   const at = (column: number) => left + labels + column * wide;
 
   sheet.write(title, left, 40, { size: narrow ? 18 : 20, face: 'bold' });

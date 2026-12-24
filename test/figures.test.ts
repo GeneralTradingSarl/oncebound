@@ -27,6 +27,13 @@ describe('the figures', () => {
     }
   });
 
+  it('leave out on a phone a column that repeats another', () => {
+    for (const row of Object.values(troubles)) {
+      const [card, token] = [row['approval card'], row['one time token']].map((cell) => cell && [cell[0], cell[1], cell[3]]);
+      assert.deepEqual(token, card);
+    }
+  });
+
   it('are described in their own words, and have a narrow version for a phone', () => {
     const shown = Object.values(pages).flatMap((page) => [...page.matchAll(
       /srcset="\S*figures\/(\S+)">\s*<img src="\S*figures\/(\S+)\.svg" width="880" alt="([^"]+)">/g)]);
@@ -42,7 +49,8 @@ describe('the words and the tables', () => {
   it('give what each defence lets through', () => {
     const rows = {
       'Approval card': 'approval card', 'One time token': 'one time token', 'No repeat within a minute': 'one minute window',
-      'Lost reads as unknown': 'look first', 'All four together': 'all four', 'All four, and the model': 'all four, no look',
+      'A key for each call': 'one key per call', 'Lost reads as unknown': 'look first', 'All five together': 'all five',
+      'All five, and the model': 'all five, no look',
       '**Oncebound**': 'Oncebound', '**Oncebound, and the model': 'Oncebound, no look',
     };
     for (const [words, defence] of Object.entries(rows)) {

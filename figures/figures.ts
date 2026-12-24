@@ -9,13 +9,15 @@ import { drawWires } from './wires.ts';
 
 const measured = (file: string) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
 
+const TOKEN = 'one time token';
 const DEFENCES: Column[] = [
   { defence: 'approval card', head: ['Approval', 'card'] },
-  { defence: 'one time token', head: ['One time', 'token'] },
+  { defence: TOKEN, head: ['One time', 'token'] },
   { defence: 'one minute window', head: ['One minute', 'window'] },
+  { defence: 'one key per call', head: ['One key', 'per call'] },
   { defence: 'look first', head: ['Look', 'first'] },
-  { defence: 'all four', head: ['All four', 'together'] },
-  { defence: 'all four, no look', head: ['All four,', 'no look'] },
+  { defence: 'all five', head: ['All five', 'together'] },
+  { defence: 'all five, no look', head: ['All five,', 'no look'] },
   { defence: 'Oncebound', head: ['', 'Oncebound'] },
 ];
 const SABOTAGED: Column[] = [
@@ -32,7 +34,9 @@ export async function drawAll(): Promise<Record<string, string>> {
     const name = (figure: string) => `${figure}${narrow ? '-narrow' : ''}.svg`;
     drawn[name('browsers')] = drawBrowsers(browsers, narrow);
     drawn[name('wires')] = await drawWires(narrow);
-    drawn[name('troubles')] = drawTroubles(troubles, DEFENCES, 'What gets past each defence', narrow);
+    // A phone has room for seven columns. With one fault, that of the token is the card's over again.
+    drawn[name('troubles')] = drawTroubles(troubles, DEFENCES.filter(({ defence }) => !narrow || defence !== TOKEN),
+      'What gets past each defence', narrow);
     drawn[name('rates')] = drawRates(rates, narrow);
     drawn[name('sabotaged')] = drawTroubles(troubles, SABOTAGED, 'What gets past Oncebound, one rule short', narrow);
   }

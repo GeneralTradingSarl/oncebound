@@ -1,18 +1,18 @@
 {
-  "run": "https://github.com/GeneralTradingSarl/oncebound/actions/runs/51656246844",
+  "run": "https://github.com/GeneralTradingSarl/oncebound/actions/runs/51661554035",
   "worlds": 20000,
   "rates": {
-    "0.01": {"approval card": 524, "one time token": 524, "one minute window": 270, "look first": 97, "all four": 2, "all four, no look": 228, "Oncebound": 0, "Oncebound, no look": 0},
-    "0.02": {"approval card": 1063, "one time token": 1063, "one minute window": 531, "look first": 200, "all four": 4, "all four, no look": 432, "Oncebound": 0, "Oncebound, no look": 0},
-    "0.05": {"approval card": 2594, "one time token": 2594, "one minute window": 1267, "look first": 458, "all four": 27, "all four, no look": 1025, "Oncebound": 0, "Oncebound, no look": 0},
-    "0.1": {"approval card": 4912, "one time token": 4912, "one minute window": 2702, "look first": 848, "all four": 84, "all four, no look": 2280, "Oncebound": 0, "Oncebound, no look": 0},
-    "0.15": {"approval card": 7069, "one time token": 7069, "one minute window": 3893, "look first": 1132, "all four": 101, "all four, no look": 3387, "Oncebound": 0, "Oncebound, no look": 0},
-    "0.2": {"approval card": 8955, "one time token": 8955, "one minute window": 5267, "look first": 1326, "all four": 102, "all four, no look": 4758, "Oncebound": 0, "Oncebound, no look": 0},
-    "0.25": {"approval card": 10518, "one time token": 10518, "one minute window": 6755, "look first": 1370, "all four": 75, "all four, no look": 6327, "Oncebound": 0, "Oncebound, no look": 0},
-    "0.3": {"approval card": 11730, "one time token": 11730, "one minute window": 8050, "look first": 1380, "all four": 66, "all four, no look": 7707, "Oncebound": 0, "Oncebound, no look": 0},
-    "0.35": {"approval card": 12682, "one time token": 12682, "one minute window": 9369, "look first": 1345, "all four": 56, "all four, no look": 9115, "Oncebound": 0, "Oncebound, no look": 0},
-    "0.4": {"approval card": 13205, "one time token": 13205, "one minute window": 10454, "look first": 1190, "all four": 29, "all four, no look": 10293, "Oncebound": 0, "Oncebound, no look": 0},
-    "0.45": {"approval card": 13219, "one time token": 13219, "one minute window": 11052, "look first": 1001, "all four": 20, "all four, no look": 10956, "Oncebound": 0, "Oncebound, no look": 0},
-    "0.5": {"approval card": 12989, "one time token": 12989, "one minute window": 11430, "look first": 837, "all four": 14, "all four, no look": 11381, "Oncebound": 0, "Oncebound, no look": 0}
+    "0.01": {"approval card": 524, "one time token": 524, "one minute window": 270, "one key per call": 495, "look first": 97, "all five": 2, "all five, no look": 220, "Oncebound": 0, "Oncebound, no look": 0},
+    "0.02": {"approval card": 1063, "one time token": 1063, "one minute window": 531, "one key per call": 1011, "look first": 200, "all five": 4, "all five, no look": 416, "Oncebound": 0, "Oncebound, no look": 0},
+    "0.05": {"approval card": 2594, "one time token": 2594, "one minute window": 1267, "one key per call": 2481, "look first": 458, "all five": 27, "all five, no look": 985, "Oncebound": 0, "Oncebound, no look": 0},
+    "0.1": {"approval card": 4912, "one time token": 4912, "one minute window": 2702, "one key per call": 4722, "look first": 848, "all five": 85, "all five, no look": 2215, "Oncebound": 0, "Oncebound, no look": 0},
+    "0.15": {"approval card": 7069, "one time token": 7069, "one minute window": 3893, "one key per call": 6809, "look first": 1132, "all five": 102, "all five, no look": 3312, "Oncebound": 0, "Oncebound, no look": 0},
+    "0.2": {"approval card": 8955, "one time token": 8955, "one minute window": 5267, "one key per call": 8655, "look first": 1326, "all five": 101, "all five, no look": 4677, "Oncebound": 0, "Oncebound, no look": 0},
+    "0.25": {"approval card": 10518, "one time token": 10518, "one minute window": 6755, "one key per call": 10197, "look first": 1370, "all five": 74, "all five, no look": 6241, "Oncebound": 0, "Oncebound, no look": 0},
+    "0.3": {"approval card": 11730, "one time token": 11730, "one minute window": 8050, "one key per call": 11378, "look first": 1380, "all five": 65, "all five, no look": 7596, "Oncebound": 0, "Oncebound, no look": 0},
+    "0.35": {"approval card": 12682, "one time token": 12682, "one minute window": 9369, "one key per call": 12313, "look first": 1345, "all five": 55, "all five, no look": 8989, "Oncebound": 0, "Oncebound, no look": 0},
+    "0.4": {"approval card": 13205, "one time token": 13205, "one minute window": 10454, "one key per call": 12866, "look first": 1190, "all five": 29, "all five, no look": 10150, "Oncebound": 0, "Oncebound, no look": 0},
+    "0.45": {"approval card": 13219, "one time token": 13219, "one minute window": 11052, "one key per call": 12901, "look first": 1001, "all five": 18, "all five, no look": 10810, "Oncebound": 0, "Oncebound, no look": 0},
+    "0.5": {"approval card": 12989, "one time token": 12989, "one minute window": 11430, "one key per call": 12689, "look first": 837, "all five": 12, "all five, no look": 11220, "Oncebound": 0, "Oncebound, no look": 0}
   }
 }
