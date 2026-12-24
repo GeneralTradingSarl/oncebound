@@ -1,12 +1,13 @@
 // One world: a visitor who wants an order or two, a chat, a network that fails as its choices say, and a shop. It ends
 // with what the shop kept beside what the visitor was told.
 
+import type { ProviderSession } from '@tensorpass/aiconnect';
 import { Chat } from './chat.ts';
 import { Clock } from './clock.ts';
 import { Choices, seeded } from './choices.ts';
 import type { Choice } from './choices.ts';
 import type { Defence, Site } from './defences.ts';
-import { fetchOf } from './network.ts';
+import { fetchOf, PAGE_EVENTS } from './network.ts';
 import { AGAIN, ANOTHER, DID_IT, HABITS, ORDER, scriptedModel } from './people.ts';
 import type { Said } from './people.ts';
 
@@ -52,6 +53,7 @@ export interface Outcome {
 // How long the visitor waits before they ask again, each time.
 const PAUSES = [4_000, 8_000, 16_000, 30_000, 60_000, 90_000];
 const AT_THE_CARD = ['approves', 'reloads the page'];
+const THINKS = 700;
 // Longer than anything the network holds back.
 const AFTERWARDS = 300_000;
 
@@ -74,8 +76,21 @@ class Page {
       get gone() { return page.gone; }, reload: () => this.reload(), stop: () => this.chat.stop(),
     });
     const model = scriptedModel(world, HABITS[habits]!);
+    // The model takes its time, and the visitor may not wait for it.
+    const think: ProviderSession['chat'] = async (request) => {
+      const event = PAGE_EVENTS[world.healed ? 0 : world.choices.draw('while the chat answers, the visitor', PAGE_EVENTS)];
+      if (event !== 'waits') {
+        setTimeout(() => {
+          world.note('visitor', event!);
+          (event === 'presses Stop' ? this.chat.stop() : this.reload());
+        }, THINKS / 2);
+      }
+      await this.whileHere(world.clock.sleep(THINKS));
+      request.signal?.throwIfAborted();
+      return model.chat(request);
+    };
     this.chat = new Chat({
-      session: { ...model, chat: (request) => this.whileHere(world.clock.sleep(700).then(() => model.chat(request))) },
+      session: { ...model, chat: think },
       tools: world.site.tools(fetch, storage),
       storage,
       approval: {

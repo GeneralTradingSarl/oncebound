@@ -59,18 +59,19 @@ describe('a world', () => {
   });
 
   it('shrinks to the faults it needs', async () => {
-    const list = [0, 1, 0, 0, 0, 4, 0, 0, 0, 2];
+    const list = [0, 0, 1, 0, 0, 0, 0, 2];
     const { verdict, list: needed } = await shrink(defence('approval card'), { habits: 0, wanted: 1 }, list, 'doubled');
     assert.ok(verdict.doubled);
-    assert.deepEqual(needed, [0, 1]);
+    assert.deepEqual(needed, [0, 0, 1]);
   });
 });
 
 describe('the worlds that once went wrong', () => {
   // In both, the checks on an order that went through are cut short, and the visitor gives up and asks for another one.
   const worlds: [string, number, number[]][] = [
-    ['every check is cut by a reload', 1, [0, 11, 0, 0, 0, 4, 0, 11, 0, 0, 0, 0, 2, 8, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1]],
-    ['the check is cut by a reload, and the next page can\'t reach the shop', 3, [0, 12, 2, 0, 0, 12, 1]],
+    ['every check is cut by a reload', 1,
+      [0, 0, 11, 0, 0, 0, 4, 0, 11, 0, 0, 0, 0, 2, 8, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1]],
+    ['the check is cut by a reload, and the next page can\'t reach the shop', 3, [0, 0, 12, 2, 0, 0, 0, 12, 1]],
   ];
   for (const [says, habits, list] of worlds) {
     it(`leave one order for each one wanted when ${says}`, async () => {

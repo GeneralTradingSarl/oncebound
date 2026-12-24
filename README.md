@@ -109,22 +109,22 @@ one thing goes wrong with one request:
 
 | Defence | Worlds | An order nobody asked for | Told it failed, and the shop has it |
 | --- | --- | --- | --- |
-| Approval card | 188 | 144 | 48 |
-| One time token | 188 | 144 | 54 |
-| No repeat within a minute | 428 | 66 | 76 |
-| Lost reads as unknown, and the model lists the orders first | 188 | 48 | 0 |
-| All four together | 428 | 8 | 8 |
-| **Oncebound** | **188** | **0** | **0** |
+| Approval card | 236 | 144 | 48 |
+| One time token | 236 | 144 | 54 |
+| No repeat within a minute | 540 | 66 | 76 |
+| Lost reads as unknown, and the model lists the orders first | 236 | 48 | 0 |
+| All four together | 540 | 8 | 8 |
+| **Oncebound** | **236** | **0** | **0** |
 
 Each lamp here is one of those worlds, in the row of what went wrong. One that ends with both is red.
 
-<img src="figures/troubles.svg" width="880" alt="What gets past each defence. Worlds that end wrong: approval card 144 of 188, one time token 144 of 188, one minute window 90 of 428, look first 48 of 188, all four 8 of 428, Oncebound 0 of 188.">
+<img src="figures/troubles.svg" width="880" alt="What gets past each defence. Worlds that end wrong: approval card 144 of 236, one time token 144 of 236, one minute window 90 of 540, look first 48 of 236, all four 8 of 540, Oncebound 0 of 236.">
 
-With up to three things going wrong, Oncebound has 186,344 worlds, and none of them ends with a wrong order or a wrong word.
+With up to three things going wrong, Oncebound has 253,156 worlds, and none of them ends with a wrong order or a wrong word.
 
 What gets past all four is a request that is held on its way. The visitor reloads, the model lists the orders and finds none,
 so it orders again, and then the first request arrives. No amount of looking finds a request that is still travelling, which
-is why the question closes the key. `node sim/replay.ts 'all four' 0 1 0,8,1` tells that story, and the
+is why the question closes the key. `node sim/replay.ts 'all four' 0 1 0,0,8,1` tells that story, and the
 [page](https://generaltradingsarl.github.io/oncebound/#worlds) lives hundreds of others in your browser.
 
 ## Check it yourself
@@ -133,7 +133,7 @@ Node 22.18 or later, and nothing to configure:
 
 ```sh
 git clone https://github.com/GeneralTradingSarl/oncebound && cd oncebound && npm ci --ignore-scripts
-npm test                                            # 99 tests, and 14 more with POSTGRES_URL
+npm test                                            # 101 tests, and 14 more with POSTGRES_URL
 npm run proof -- chrome                             # or msedge, or any browser of Playwright's
 npm run simulate -- --seeds 0                       # the table above
 npm run simulate -- --only Oncebound --faults 2     # every world with up to two faults

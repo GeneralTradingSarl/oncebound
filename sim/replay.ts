@@ -1,4 +1,4 @@
-// Lives one world again and tells its story: node sim/replay.ts 'look first' 0 1 0,7
+// Lives one world again and tells its story: node sim/replay.ts 'look first' 0 1 0,0,7
 //
 // The four values are the defence, who the model is (0 to 3, see `HABITS`), how many orders the visitor wants, and the
 // world's choices. A world is these four and nothing else, so it is the same each time.

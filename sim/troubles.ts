@@ -26,9 +26,10 @@ worlds.forEach(({ task, trouble }, at) => {
 });
 
 if (process.argv.includes('--json')) {
-  // For each trouble and each defence: the worlds, those with an order nobody asked for, and the others that went wrong.
+  // For each trouble and each defence: the worlds, those with an order nobody asked for, those where the visitor is told
+  // that an order failed and the shop has it, and all of those that went wrong.
   const rows = Object.entries(table).map(([trouble, by]) => `  ${JSON.stringify(trouble)}: {${Object.entries(by)
-    .map(([name, { worlds: all, doubled, wrong }]) => `${JSON.stringify(name)}: [${all}, ${doubled}, ${wrong - doubled}]`)
+    .map(([name, { worlds: all, doubled, misled, wrong }]) => `${JSON.stringify(name)}: ${JSON.stringify([all, doubled, misled, wrong])}`)
     .join(', ')}}`);
   console.log(`{\n${rows.join(',\n')}\n}`);
 } else {

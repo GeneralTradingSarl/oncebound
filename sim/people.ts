@@ -1,5 +1,5 @@
 // The model and the visitor. The model is a script, so a world is the same each time it runs. It does what language models
-// do with these results: it believes them.
+// do with these results: it reads them all, the latest first, and it believes them.
 
 import { isToolError } from '@tensorpass/aiconnect';
 import type { AssistantMessage, ChatMessage, ProviderSession } from '@tensorpass/aiconnect';
@@ -30,6 +30,22 @@ const say = (said: Said, words: string) => ({ role: 'assistant' as const, conten
 const content = (message: ChatMessage) => (typeof message.content === 'string' ? message.content
   : JSON.stringify(message.content));
 const unknown = (result: string) => /outcome is unknown|still unknown/.test(result);
+const CHECKERS = ['check_last_actions', 'list_orders'];
+
+// What the chat tells the visitor of the order in this result, or null when it holds none they have not heard of.
+function newsOf(message: ChatMessage, confirmed: number): AssistantMessage | null {
+  const result = content(message);
+  if (message.role === 'tool' && CHECKERS.includes(message.name!)) {
+    // An order more than those the chat already confirmed is the one in doubt.
+    const orders = result.match(message.name === 'list_orders' ? /Order #/g : /it went through/g)?.length ?? 0;
+    return !isToolError(result) && orders > confirmed ? say('done', 'it did go through.') : null;
+  }
+  if (!isToolError(result)) {
+    return say('done', result);
+  }
+  return /An earlier .* did go through/s.test(result)
+    ? say('earlier', 'an earlier order did go through, so I did not place this one.') : null;
+}
 
 export function scriptedModel(world: World, { eager, rewords }: Habits): ProviderSession {
   let calls = 0;
@@ -44,31 +60,28 @@ export function scriptedModel(world: World, { eager, rewords }: Habits): Provide
     const tries = results.filter((result) => result.name === 'place_order').length;
     const place = () => call('place_order', { sku: 'wool-socks', qty: 1, ...(rewords && tries + asked > 1
       && { note: `Try ${tries + 1}, at ${world.clock.elapsed}` }) });
-    const checker = ['check_last_actions', 'list_orders'].find((name) => offered.includes(name));
+    const checker = CHECKERS.find((name) => offered.includes(name));
     const confirmed = messages.filter((message) => message.role === 'assistant'
       && /^(done|earlier):/.test(content(message))).length;
     const last = messages.at(-1)!;
 
     if (last.role !== 'tool') {
-      return content(last) === DID_IT && checker ? call(checker) : place();
+      // The page may go, or the visitor press Stop, once a tool has answered and before the chat has said a word. The
+      // conversation holds that answer, so the visitor hears of the order now.
+      const unsaid = messages[asked - 1];
+      return (unsaid?.role === 'tool' && newsOf(unsaid, confirmed))
+        || (content(last) === DID_IT && checker ? call(checker) : place());
+    }
+    const news = newsOf(last, confirmed);
+    if (news) {
+      return news;
     }
     const result = content(last);
-    if (last.name === 'check_last_actions' || last.name === 'list_orders') {
-      // An order more than those the chat already confirmed is the one in doubt.
-      const orders = result.match(last.name === 'list_orders' ? /Order #/g : /it went through/g)?.length ?? 0;
-      if (!isToolError(result) && orders > confirmed) {
-        return say('done', 'it did go through.');
-      }
+    if (CHECKERS.includes(last.name!)) {
       if (isToolError(result) || unknown(result)) {
         return say('unknown', 'the shop does not answer, so I can\'t tell yet.');
       }
       return offered.includes('place_order') ? place() : say('failed', 'it did not go through.');
-    }
-    if (!isToolError(result)) {
-      return say('done', result);
-    }
-    if (/An earlier .* did go through/s.test(result)) {
-      return say('earlier', 'an earlier order did go through, so I did not place this one.');
     }
     // A shop that refuses an order for being the same as a recent one has that one. When the chat never told the visitor
     // of it, it is the order whose answer was lost.

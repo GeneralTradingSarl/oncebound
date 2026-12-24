@@ -24,7 +24,9 @@ not run. A server that only looked would have to say "nothing yet", which nobody
 **5. Nothing is sent while an outcome is unknown.** The page asks until the site answers, for 30 seconds by default. An
 action that went through gives its result again, read under the same key. An action that was closed is sent again under a
 new key, up to three sends in all. And when the site can't be reached at all, the model reads that the outcome is unknown,
-with a tool to find out later, `check_last_actions`.
+with a tool to find out later, `check_last_actions`. An outcome is known once the conversation holds it. A check that a
+reload or Stop cuts short leaves the action in doubt, and if it went through, the next call of that tool is not sent: the
+model reads the result of the earlier one in its place.
 
 ```mermaid
 sequenceDiagram
@@ -66,7 +68,7 @@ belongs to one call: the same key with other arguments, another tool or another 
 The simulator runs the same worlds on versions of Oncebound with one rule taken out. If it did not notice, its silence
 about the sound version would mean nothing.
 
-| Taken out | Orders nobody asked for, in the 188 worlds with one fault |
+| Taken out | Orders nobody asked for, in the 236 worlds with one fault |
 | --- | --- |
 | Nothing | **0** |
 | Rule 2: the page keeps its calls in memory alone | 12 |
@@ -115,9 +117,10 @@ the last line of its story.
 - **A request** can meet twelve kinds of trouble: lost with an error or in silence, before or after the shop acted, held for
   75 seconds, answered by a proxy, cut in half, sent again by the browser once or with a second loss, cut by the death of the
   shop's process before its commit, or followed by 50 seconds in which nothing gets through.
-- **The visitor** can reload the page or press Stop while a call is on its way, and asks again when the chat has no answer.
-- **The model** believes what its tools say. It comes in four kinds: one that tries again by itself or one that waits to be
-  asked, each wording its next try the same or differently.
+- **The visitor** can reload the page or press Stop while a call is on its way, or while the chat answers, and asks again
+  when it has no answer.
+- **The model** reads the whole conversation, and believes what its tools say. It comes in four kinds: one that tries again
+  by itself or one that waits to be asked, each wording its next try the same or differently.
 
 A world goes wrong when the shop holds an order nobody asked for, when the visitor is told an order failed and the shop
 has it, when they are told of an order the shop does not have, when an order they want is never placed once the network
