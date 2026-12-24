@@ -111,43 +111,57 @@ goes wrong when one is taken out.
 ## What the usual advice lets through
 
 AI Connect [says plainly](https://github.com/tensorpass/aiconnect#actions-that-must-run-once) that a chat can't guarantee that
-an action runs once. It advises an approval card, a one time token and a short window without repeats, and its pull request
-[952](https://github.com/tensorpass/aiconnect/pull/952) makes a lost answer read as unknown, so the model looks before it
-orders again. All of it helps. [`sim/`](sim) runs the published packages on a clock of its own and lives every world in which
-one thing goes wrong:
+an action runs once. It advises an approval card, a one time token and a short window without repeats. And since
+[952](https://github.com/tensorpass/aiconnect/pull/952), merged on 24 December, a lost answer reads as unknown, so that the
+model looks before it orders again.
 
-| Defence | Worlds | An order nobody asked for | Told it failed, and the shop has it |
-| --- | --- | --- | --- |
-| Approval card | 236 | 144 | 48 |
-| One time token | 236 | 144 | 54 |
-| No repeat within a minute | 540 | 66 | 76 |
-| Lost reads as unknown, and the model lists the orders first | 236 | 48 | 0 |
-| All four together | 540 | 8 | 8 |
-| **Oncebound** | **236** | **0** | **0** |
+[`sim/`](sim) runs the published packages on a clock of its own, and lives every world in which one or two things go wrong.
+These end with an order nobody asked for, or with a visitor told that an order failed when the shop has it, or soon will:
 
-Each lamp here is one of those worlds, in the row of what went wrong. One that ends with both is red.
+| Worlds that end wrong | One thing goes wrong | Up to two |
+| --- | --- | --- |
+| Approval card | 144 of 236 | 5,034 of 5,874 |
+| One time token | 144 of 236 | 5,250 of 6,090 |
+| No repeat within a minute | 90 of 540 | 9,586 of 26,984 |
+| Lost reads as unknown, and the model looks first | 48 of 236 | 1,732 of 7,032 |
+| All four together | **0 of 796** | 304 of 71,208 |
+| All four, and the model forgets to look | 66 of 540 | 7,702 of 26,984 |
+| **Oncebound** | **0 of 236** | **0 of 7,804** |
+| **Oncebound, and the model forgets to look** | **0 of 236** | **0 of 7,548** |
+
+All four together are good advice: no single trouble gets past them. But the last one is the model's to keep, every time, and
+once it forgets, the other three are not enough. Oncebound asks nothing of the model. The page settles a lost call before it
+lets another one leave.
+
+Each lamp here is a world with one thing gone wrong. One that ends with both is red.
 
 <picture>
   <source media="(max-width: 600px)" srcset="figures/troubles-narrow.svg">
-  <img src="figures/troubles.svg" width="880" alt="What gets past each defence. Worlds that end wrong: approval card 144 of 236, one time token 144 of 236, one minute window 90 of 540, look first 48 of 236, all four 8 of 540, Oncebound 0 of 236.">
+  <img src="figures/troubles.svg" width="880" alt="What gets past each defence. Worlds that end wrong: approval card 144 of 236; one time token 144 of 236; one minute window 90 of 540; look first 48 of 236; all four 0 of 796; all four, no look 66 of 540; Oncebound 0 of 236.">
 </picture>
 
-What each of them lets through as things go wrong more often:
+The same defences, as things go wrong more often:
 
 <picture>
   <source media="(max-width: 600px)" srcset="figures/rates-narrow.svg">
-  <img src="figures/rates.svg" width="880" alt="Worlds that end wrong as trouble gets more frequent. When it strikes every other time, approval card 64.9%, one time token 64.9%, one minute window 57.1%, look first 7.2%, all four together 1.5%, oncebound 0.0%.">
+  <img src="figures/rates.svg" width="880" alt="Worlds that end wrong as trouble gets more frequent. When it strikes every other time: Approval card 64.9%; One time token 64.9%; One minute window 57.1%; All four, no look 56.9%; Look first 4.2%; All four together 0.1%; Oncebound 0.0%.">
 </picture>
 
-Each point is 20,000 worlds, in [a run on GitHub](https://github.com/GeneralTradingSarl/oncebound/actions/runs/51646512873), and
-Oncebound is the line at zero. It has 253,156 worlds with up to three things going wrong, and
-[every one of them](https://github.com/GeneralTradingSarl/oncebound/actions/runs/51646518843) ends with the orders the visitor
-wanted and the truth about them.
+Each point is 20,000 worlds, in [a run on GitHub](https://github.com/GeneralTradingSarl/oncebound/actions/runs/51656246844). The
+band is what the same four pieces of advice give, from a model that always looks to one that never does. Oncebound is the
+line at zero with either. [Every world][every] with up to three things going wrong, 253,036 of them with the first model
+and 231,832 with the second, ends with the orders the visitor wanted and the truth about them.
 
-What gets past all four is a request that is held on its way. The visitor reloads, the model lists the orders and finds none,
-so it orders again, and then the first request arrives. No amount of looking finds a request that is still travelling, which
-is why the question closes the key. `node sim/replay.ts 'all four' 0 1 0,0,8,1` tells that story, and the
+[every]: https://github.com/GeneralTradingSarl/oncebound/actions/runs/51656252716
+
+What gets past all four with a careful model is a request that is held on its way. The visitor reloads, the model lists the
+orders and finds none, so it orders again. The first request arrives once the minute is over, with a token that lives five.
+`node sim/replay.ts 'all four' 0 1 0,0,8,1` tells that story, and the
 [page](https://generaltradingsarl.github.io/oncebound/#worlds) lives hundreds of others in your browser.
+
+A token that dies with the window turns that request away. In 96 of 71,208 worlds, the visitor still hears that an order
+failed while it is on its way: no amount of looking finds a request that is still travelling, and until its token dies,
+nobody can tell. The question closes the key at once, which is why Oncebound asks.
 
 ## Check it yourself
 
@@ -155,10 +169,10 @@ Node 22.18 or later, and nothing to configure:
 
 ```sh
 git clone https://github.com/GeneralTradingSarl/oncebound && cd oncebound && npm ci --ignore-scripts
-npm test                                            # 103 tests, and 14 more with POSTGRES_URL
+npm test                                            # 108 tests, and 14 more with POSTGRES_URL
 npm run proof -- chrome                             # or msedge, or any browser of Playwright's
-npm run simulate -- --seeds 0                       # the table above
-npm run simulate -- --only Oncebound --faults 2     # every world with up to two faults
+npm run simulate -- --seeds 0                       # the table above, its first column
+npm run simulate -- --only Oncebound --faults 2     # its second column, for the defence you name
 npm run figures                                     # the figures of this page, from the numbers beside them
 ```
 

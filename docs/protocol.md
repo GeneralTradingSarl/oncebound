@@ -77,11 +77,14 @@ about the sound version would mean nothing.
 
 <picture>
   <source media="(max-width: 600px)" srcset="../figures/sabotaged-narrow.svg">
-  <img src="../figures/sabotaged.svg" width="880" alt="What gets past Oncebound, one rule short. Worlds that end wrong: Oncebound 0 of 236, forgets on reload 12 of 236, keeps the entry apart 12 of 236, closes nothing 24 of 236.">
+  <img src="../figures/sabotaged.svg" width="880" alt="What gets past Oncebound, one rule short. Worlds that end wrong: Oncebound 0 of 236; forgets on reload 12 of 236; keeps the entry apart 12 of 236; closes nothing 24 of 236.">
 </picture>
 
 Without rule 1 there is no key, which is AI Connect alone. Without rule 5 the page sends a second key while the first one
 may still arrive, which is the case rule 4 exists for.
+
+No rule is the model's to keep. One that never calls `check_last_actions` ends all of these worlds just as well: it reads
+what became of its earlier call in the place of the next one.
 
 ## An action at another service
 
@@ -124,8 +127,11 @@ the last line of its story.
   shop's process before its commit, or followed by 50 seconds in which nothing gets through.
 - **The visitor** can reload the page or press Stop while a call is on its way, or while the chat answers, and asks again
   when it has no answer.
-- **The model** believes what its tools say, and tells the visitor of a result it had no time to tell of. It comes in four
+- **The model** believes what its tools say, and tells the visitor of a result it had no time to tell of. Where the shop
+  lists its orders, it reads the list before it orders again, each time an earlier order is in doubt. It comes in four
   kinds: one that tries again by itself or one that waits to be asked, each wording its next try the same or differently.
+- **AI Connect** is its latest release, 0.1.27. The defences that count on a lost answer reading as unknown have
+  [952](https://github.com/tensorpass/aiconnect/pull/952) added as it was merged, since no release has it yet.
 
 A world goes wrong when the shop holds an order nobody asked for, when the visitor is told an order failed and the shop
 has it, when they are told of an order the shop does not have, when an order they want is never placed once the network

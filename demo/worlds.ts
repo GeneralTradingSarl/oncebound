@@ -18,7 +18,7 @@ interface Row {
 
 const NAMES: Record<string, string> = {
   'approval card': 'Approval card', 'one time token': 'One time token', 'one minute window': 'One minute window',
-  'look first': 'Look first', 'all four': 'All four', Oncebound: 'Oncebound',
+  'look first': 'Look first', 'all four': 'All four', 'all four, no look': 'All four, no look', Oncebound: 'Oncebound',
 };
 
 const WORDS: Record<Wrong, string> = {
@@ -37,7 +37,9 @@ const wordsOf = ({ orders, wanted, wrong }: Told) => (
 export function showWorlds(board: HTMLElement, story: HTMLElement, again: HTMLButtonElement): () => void {
   const rows = new Map<string, Row>();
   let threads: Worker[] = [];
-  let first = 0;
+  // World 6160 is one of the few, about one in 300, where all four pieces of advice fail with a careful model. The page
+  // says that it starts where one of them is.
+  let first = 6130;
   // Whether the visitor chose the story that shows.
   let chosen = false;
 
@@ -109,16 +111,15 @@ export function showWorlds(board: HTMLElement, story: HTMLElement, again: HTMLBu
     }
   }
 
-  // The best defence that failed has the most to tell.
+  // The defence that failed the least has the most to tell, and an order nobody asked for says more than a wrong word.
   function chooseOne(): void {
-    for (const state of ['doubled', 'wrong']) {
-      for (const [name, { told }] of [...rows].reverse()) {
-        const found = [...told].find(([, each]) => stateOf(each) === state);
-        if (found) {
-          choose(name, found[0], false);
-          return;
-        }
-      }
+    const failures = [...rows].map(([name, { told }]) => (
+      { name, found: [...told].filter(([, each]) => stateOf(each) !== 'well') }))
+      .filter(({ found }) => found.length > 0).sort((one, other) => one.found.length - other.found.length);
+    const [least] = failures;
+    if (least) {
+      const [at] = least.found.find(([, each]) => stateOf(each) === 'doubled') ?? least.found[0]!;
+      choose(least.name, at, false);
     }
   }
 

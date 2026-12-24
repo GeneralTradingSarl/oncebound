@@ -15,6 +15,7 @@ const LINES: { says: string; defence: string }[] = [
   { says: 'One minute window', defence: 'one minute window' },
   { says: 'Look first', defence: 'look first' },
   { says: 'All four together', defence: 'all four' },
+  { says: 'All four, no look', defence: 'all four, no look' },
   { says: 'Oncebound', defence: 'Oncebound' },
 ];
 const LEFT = 28;
@@ -38,7 +39,7 @@ function apart(spots: number[]): number[] {
 export function drawRates({ worlds, rates }: Rates, narrow: boolean): string {
   const width = narrow ? 400 : 880;
   const sheet = new Sheet(width);
-  const [left, right, top, bottom] = [LEFT + 36, width - 184, 100, 330];
+  const [left, right, top, bottom] = [LEFT + 36, width - 190, 100, 330];
   const highest = 20 * Math.ceil(5 * Math.max(...Object.values(rates).flatMap((wrong) => Object.values(wrong))) / worlds);
   const x = (rate: number) => left + (right - left) * rate / 0.5;
   const y = (share: number) => bottom - (bottom - top) * share / highest;
@@ -58,18 +59,26 @@ export function drawRates({ worlds, rates }: Rates, narrow: boolean): string {
   const ends = LINES.map((line) => ({ ...line, share: 100 * steps.at(-1)!.wrong[line.defence]! / worlds }))
     .sort((one, other) => other.share - one.share);
   const names = apart(ends.map(({ share }) => y(share) + 4.5));
+  const pointsOf = (defence: string) => [{ rate: 0, wrong: 0 },
+    ...steps.map(({ rate, wrong }) => ({ rate, wrong: 100 * wrong[defence]! / worlds }))]
+    .map(({ rate, wrong }) => `${x(rate).toFixed(1)} ${y(wrong).toFixed(1)}`);
+  // The same four pieces of advice, between a model that always looks and one that never does.
+  sheet.add(`<path d="M${[...pointsOf('all four, no look'), ...pointsOf('all four').reverse()].join('L')}z" fill="${
+    INK.amber}" opacity="0.16"/>`);
+  if (!narrow) {
+    sheet.write('What the four give depends on the model', x(0.35), y(13.5), { size: 13, fill: INK.soft, anchor: 'middle' });
+  }
   for (const [index, { says, defence, share }] of ends.entries()) {
     const at = names[index]!;
     const mine = defence === 'Oncebound';
-    const ink = mine ? INK.asking : INK.text;
-    const points = [{ rate: 0, wrong: 0 }, ...steps.map(({ rate, wrong }) => ({ rate, wrong: 100 * wrong[defence]! / worlds }))]
-      .map(({ rate, wrong }) => `${x(rate).toFixed(1)} ${y(wrong).toFixed(1)}`);
-    sheet.add(`<path d="M${points.join('L')}" fill="none" stroke="${ink}" stroke-width="${mine ? 3.5 : 2}" stroke-linejoin="round"${
-      mine ? '' : ' opacity="0.8"'}/>`, `<circle cx="${right}" cy="${y(share).toFixed(1)}" r="4" fill="${ink}"/>`);
+    const together = defence.startsWith('all four');
+    const ink = mine ? INK.asking : together ? INK.amber : INK.text;
+    sheet.add(`<path d="M${pointsOf(defence).join('L')}" fill="none" stroke="${ink}" stroke-width="${mine ? 3.5 : 2}" stroke-linejoin="round"${
+      mine || together ? '' : ' opacity="0.8"'}/>`, `<circle cx="${right}" cy="${y(share).toFixed(1)}" r="4" fill="${ink}"/>`);
     const value = share === 0 ? '0' : `${share < 10 ? share.toFixed(1) : Math.round(share)}%`;
     sheet.write(value, right + 44, at, { size: 13, face: 'bold', fill: ink, anchor: 'end' });
     sheet.write(says, right + 52, at, { size: 13, fill: ink });
   }
-  return sheet.svg(bottom + 68, `Worlds that end wrong as trouble gets more frequent. When it strikes every other time, ${
-    ends.map(({ says, share }) => `${says.toLowerCase()} ${share.toFixed(1)}%`).join(', ')}.`);
+  return sheet.svg(bottom + 68, `Worlds that end wrong as trouble gets more frequent. When it strikes every other time: ${
+    ends.map(({ says, share }) => `${says} ${share.toFixed(1)}%`).join('; ')}.`);
 }

@@ -15,6 +15,7 @@ const DEFENCES: Column[] = [
   { defence: 'one minute window', head: ['One minute', 'window'] },
   { defence: 'look first', head: ['Look', 'first'] },
   { defence: 'all four', head: ['All four', 'together'] },
+  { defence: 'all four, no look', head: ['All four,', 'no look'] },
   { defence: 'Oncebound', head: ['', 'Oncebound'] },
 ];
 const SABOTAGED: Column[] = [

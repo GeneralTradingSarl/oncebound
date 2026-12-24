@@ -8,8 +8,11 @@ import type { Lamp } from './pen.ts';
 type Cell = [worlds: number, doubled: number, misled: number, wrong: number];
 export type Troubles = Record<string, Record<string, Cell>>;
 
+const NONE: Cell = [0, 0, 0, 0];
+const plus = (one: Cell, other: Cell = NONE) => one.map((value, at) => value + other[at]!) as Cell;
+
 export function totalOf(data: Troubles, defence: string): Cell {
-  return Object.values(data).reduce<Cell>((sum, row) => sum.map((value, at) => value + row[defence]![at]!) as Cell, [0, 0, 0, 0]);
+  return Object.values(data).reduce<Cell>((sum, row) => plus(sum, row[defence]), NONE);
 }
 
 const ROWS: [group: string, troubles: Record<string, string>][] = [
@@ -42,6 +45,18 @@ const ROWS: [group: string, troubles: Record<string, string>][] = [
   }],
 ];
 
+// The same trouble stands in one row, whether it meets the order or the list of orders a careful model reads.
+function byTrouble(data: Troubles): Troubles {
+  const rows: Troubles = {};
+  for (const [trouble, row] of Object.entries(data)) {
+    const same = rows[trouble.replace(/^list_orders /, 'place_order ')] ??= {};
+    for (const [defence, cell] of Object.entries(row)) {
+      same[defence] = plus(cell, same[defence]);
+    }
+  }
+  return rows;
+}
+
 export interface Column {
   defence: string;
   // Its name, on two lines.
@@ -49,10 +64,11 @@ export interface Column {
 }
 
 // On a phone, the name of a trouble has a line of its own above its lamps, which stand closer.
-const WIDE = { left: 28, labels: 276, perLine: 12, pitch: 6.7, lamp: 1, small: 12.5, head: 13, above: 0 };
-const NARROW = { left: 18, labels: 0, perLine: 10, pitch: 5.4, lamp: 0.82, small: 10.5, head: 9.6, above: 16 };
+const WIDE = { left: 28, labels: 258, perLine: 12, pitch: 6.2, lamp: 0.94, small: 12.5, head: 13, above: 0 };
+const NARROW = { left: 18, labels: 0, perLine: 8, pitch: 5.4, lamp: 0.82, small: 10.5, head: 9.6, above: 16 };
 
-export function drawTroubles(data: Troubles, columns: Column[], title: string, narrow: boolean): string {
+export function drawTroubles(measured: Troubles, columns: Column[], title: string, narrow: boolean): string {
+  const data = byTrouble(measured);
   const named = ROWS.flatMap(([, troubles]) => Object.keys(troubles));
   const missing = Object.keys(data).filter((trouble) => trouble !== 'nothing' && !named.includes(trouble));
   if (missing.length > 0) {
@@ -60,7 +76,7 @@ export function drawTroubles(data: Troubles, columns: Column[], title: string, n
   }
   const { left, labels, perLine, pitch, lamp, small, head: headSize, above } = narrow ? NARROW : WIDE;
   const sheet = new Sheet(narrow ? 400 : 880);
-  const wide = (sheet.width - left - labels - (narrow ? 10 : 14)) / columns.length;
+  const wide = (sheet.width - left - labels - (narrow ? 10 : 20)) / columns.length;
   const at = (column: number) => left + labels + column * wide;
 
   sheet.write(title, left, 40, { size: narrow ? 18 : 20, face: 'bold' });
@@ -80,7 +96,8 @@ export function drawTroubles(data: Troubles, columns: Column[], title: string, n
   y += narrow ? 60 : 44;
   sheet.write('Worlds that end wrong', left, narrow ? y - 20 : y + 36, { size: small, fill: INK.soft });
   columns.forEach(({ head }, column) => {
-    head.forEach((line, index) => sheet.write(line, at(column), y + index * 16, { size: headSize, face: 'bold' }));
+    head.map((line) => (narrow ? line.replace('minute', 'min.') : line))
+      .forEach((line, index) => sheet.write(line, at(column), y + index * 16, { size: headSize, face: 'bold' }));
     const [all, , , wrong] = totals[column]!;
     if (narrow) {
       sheet.write(String(wrong), at(column), y + 38, { size: 13, face: 'bold' });
@@ -111,5 +128,5 @@ export function drawTroubles(data: Troubles, columns: Column[], title: string, n
     y += 8;
   }
   const says = columns.map(({ defence }, column) => `${defence} ${totals[column]![3]} of ${totals[column]![0]}`);
-  return sheet.svg(Math.round(y + 12), `${title}. Worlds that end wrong: ${says.join(', ')}.`);
+  return sheet.svg(Math.round(y + 12), `${title}. Worlds that end wrong: ${says.join('; ')}.`);
 }
